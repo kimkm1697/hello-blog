@@ -2,9 +2,9 @@
 import { getCollection } from 'astro:content';
 import { categories } from '../lib/categories';
 
-const { page = 'home', category, post, frontmatter } = Astro.props;
+const { page = 'home', category, post, frontmatter, readingLogs = [] } = Astro.props;
 const mode = frontmatter?.page || page;
-const allPosts = (await getCollection('posts', ({ data }) => !data.draft))
+const allPosts = (await getCollection('posts', ({ data }) => !data.draft && data.kind !== 'reading-log'))
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 const selectedCategory = categories.find(item => item.id === category);
 const postCategory = categories.find(item => item.id === post?.data.category);
@@ -20,7 +20,8 @@ const title = mode === 'post' ? post.data.title : mode === 'category' ? selected
   mode === 'articles' ? 'Articles' : mode === 'projects' ? 'Projects' : mode === 'about' ? 'About' : "Kevin's Notes";
 const nav = [
   { name: 'Home', url: href(), active: mode === 'home' },
-  { name: 'Articles', url: href('articles'), active: ['articles','category','post'].includes(mode) },
+  { name: 'Articles', url: href('articles'), active: ['articles','category','post'].includes(mode) && category !== 'reading' && post?.data.category !== 'reading' },
+  { name: 'Reading', url: categoryHref('reading'), active: category === 'reading' || post?.data.category === 'reading' },
   { name: 'Projects', url: href('projects'), active: mode === 'projects' },
   { name: 'About', url: href('about'), active: mode === 'about' },
 ];
@@ -46,7 +47,7 @@ const nav = [
       <section class="hero">
         <p class="eyebrow">PRODUCT, TECHNOLOGY &amp; BUSINESS</p>
         <h1>제품을 만들고,<br/>생각을 기록합니다.</h1>
-        <p class="intro">프로덕트 전략부터 데이터·개인화, 새로운 비즈니스와 개인적인 배움까지.</p>
+        <p class="intro">커머스와 프로덕트, 기술과 비즈니스 사례를 탐구하고, 직접 만드는 과정에서 배운 것과 독서 기록을 남깁니다.</p>
         <a class="primary-link" href={href('articles')}>전체 글 보기 <span aria-hidden="true">→</span></a>
       </section>
       <section class="home-section">
@@ -94,10 +95,22 @@ const nav = [
       <a class="back" href={categoryHref(post.data.category)}>← {postCategory?.label || 'Articles'}</a>
       <header class="article-heading">
         <h1>{post.data.title}</h1>
+        {post.data.kind === 'review' && <p class="book-meta">{post.data.bookTitle}{post.data.bookAuthor && ' · ' + post.data.bookAuthor}</p>}
         <time datetime={post.data.date.toISOString()}>{date(post.data.date)}</time>
         {post.data.tags.length > 0 && <div class="tags">{post.data.tags.map(tag=><span>{tag}</span>)}</div>}
       </header>
       <div class="prose"><slot/></div>
+      {post.data.kind === 'review' && <section class="reading-notes" aria-label="날짜별 독서 기록">
+        <div class="section-head"><h2>Reading Log</h2><span class="topic-count">{readingLogs.length}개의 기록</span></div>
+        {readingLogs.length ? <ol class="reading-timeline">
+          {readingLogs.map(({note, Content}) => <li>
+            <time datetime={note.data.date.toISOString()}>{date(note.data.date)}</time>
+            <h3>{note.data.title}</h3>
+            {note.data.progress && <p class="book-meta">{note.data.progress}</p>}
+            <div class="prose"><Content /></div>
+          </li>)}
+        </ol> : <p class="empty">공개된 독서 기록이 아직 없습니다.</p>}
+      </section>}
       <div class="article-end"><a href={href('articles')}>← 전체 글로 돌아가기</a></div>
     </article>}
     {mode === 'projects' && <section class="simple-page">
@@ -108,7 +121,8 @@ const nav = [
       <h1>About</h1>
       <div class="prose about-copy">
         <p>제품과 기술, 비즈니스에 대해 고민하고 직접 만들며 배운 것을 기록하는 Kevin의 블로그입니다.</p>
-        <p>프로덕트·플랫폼, 데이터와 개인화, 개인 비즈니스, 그리고 커리어와 일상의 회고를 함께 다룹니다.</p>
+        <p>커머스와 비즈니스 사례에서 출발해 제품의 전략과 결과를 탐구합니다. 프로덕트·플랫폼, 데이터와 개인화, 개인 비즈니스, 그리고 커리어와 독서에서 배운 점을 함께 다룹니다.</p>
+        <p>이전 글은 <a href="https://brunch.co.kr/@kkmd" target="_blank" rel="noopener noreferrer">경민의 브런치스토리</a>에서도 읽을 수 있습니다.</p>
         <ul>{categories.map(item => <li><a href={categoryHref(item.id)}>{item.label}</a> — {item.description}</li>)}</ul>
       </div>
     </section>}
@@ -189,6 +203,13 @@ const nav = [
   .prose code { font-size:.86em; }
   .prose table { width:100%; border-collapse:collapse; font-size:15px; }
   .prose th,.prose td { border:1px solid var(--line); text-align:left; padding:9px; }
+  .book-meta { color:var(--muted); font-size:15px; line-height:1.6; margin:0 0 12px; }
+  .reading-notes { margin-top:64px; padding-top:28px; border-top:1px solid var(--line); }
+  .reading-timeline { margin:24px 0 0 8px; padding:0 0 0 25px; list-style:none; border-left:1px solid var(--line); }
+  .reading-timeline li { position:relative; margin:0 0 36px; }
+  .reading-timeline li::before { content:''; position:absolute; top:6px; left:-31px; width:10px; height:10px; border:2px solid var(--bg); background:var(--accent); border-radius:50%; }
+  .reading-timeline h3 { margin:8px 0; font-size:22px; }
+  .reading-timeline .prose { padding-top:8px; font-size:16px; }
   .article-end { border-top:1px solid var(--line); margin-top:52px; padding-top:22px; }
   .simple-page { max-width:760px; margin:auto; }
   .simple-page h1 { margin-bottom:25px; }
@@ -198,7 +219,7 @@ const nav = [
     .shell { width:calc(100% - 36px); }
     .header-inner { flex-direction:column; gap:0; align-items:flex-start; padding-top:20px; min-height:auto; }
     .wordmark { font-size:25px; }
-    nav { gap:24px; width:100%; }
+    nav { gap:18px; width:100%; flex-wrap:wrap; row-gap:0; }
     nav a { padding:16px 0 14px; }
     .hero { padding:58px 0 48px; }
     .hero h1 { font-size:clamp(40px,10vw,58px); }
