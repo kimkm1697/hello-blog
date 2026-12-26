@@ -1,6 +1,6 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
-import { categoryIds } from './lib/categories';
+import { categoryIds, bookGenreIds } from './lib/categories';
 
 const posts = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/posts' }),
@@ -14,6 +14,8 @@ const posts = defineCollection({
     kind: z.enum(['article', 'review', 'reading-log']).default('article'),
     bookTitle: z.string().optional(),
     bookAuthor: z.string().optional(),
+    bookGenre: z.enum(bookGenreIds).default('other'),
+    bookCover: z.string().optional(),
     parent: z.string().optional(),
     progress: z.string().optional(),
   }),

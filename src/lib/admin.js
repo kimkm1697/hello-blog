@@ -1,5 +1,5 @@
 import { parse, stringify } from 'yaml';
-import { categories } from './categories';
+import { categories, bookGenres } from './categories';
 const $ = id => document.getElementById(id);
 const repo = '/repos/kimkm930529/hello-blog';
 const folder = 'src/content/posts';
@@ -8,6 +8,7 @@ const base = $('studio').dataset.base;
 const storageKey = 'kevins-notes-drafts-v1';
 const kinds = {article:'일반 글',review:'책 후기','reading-log':'독서 기록'};
 const allowedIds = categories.map(c=>c.id);
+const allowedBookGenres = bookGenres.map(g=>g.id);
 const slugPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,179}$/;
 let token = '', remote = [], drafts = [], current, busy = false, dirty = false;
 
@@ -26,7 +27,7 @@ function validDoc(doc) {
     && typeof doc.meta.title==='string' && typeof doc.meta.date==='string'
     && /^\d{4}-\d{2}-\d{2}$/.test(doc.meta.date) && allowedIds.includes(doc.meta.category)
     && Array.isArray(doc.meta.tags) && doc.meta.tags.every(t=>typeof t==='string')
-    && ['description','bookTitle','bookAuthor','parent','progress'].every(k=>doc.meta[k]===undefined||typeof doc.meta[k]==='string')
+    && ['description','bookTitle','bookAuthor','bookGenre','bookCover','parent','progress'].every(k=>doc.meta[k]===undefined||typeof doc.meta[k]==='string')
     && typeof doc.body==='string' && (doc.sha===null || /^[0-9a-f]{40}$/i.test(doc.sha));
 }
 function loadDrafts() {
@@ -42,6 +43,9 @@ function status() {
   $('refresh').disabled=!token||busy;
   $('publish').disabled=!token||busy;
   $('image').disabled=!token||busy;
+  $('cover-image').disabled=!token||busy;
+  $('cover-upload-label').classList.toggle('disabled',!token||busy);
+  $('cover-upload-label').setAttribute('aria-disabled',String(!token||busy));
   $('upload-label').classList.toggle('disabled',!token||busy);
   $('upload-label').setAttribute('aria-disabled',String(!token||busy));
   $('connect').disabled=busy;
@@ -49,7 +53,7 @@ function status() {
   $('local-save').disabled=busy;
   $('discard').disabled=busy;
   $('import').disabled=busy;
-  for(const id of ['title','date','book-title','book-author','parent','progress','description','tags','body']) $(id).disabled=busy;
+  for(const id of ['title','date','book-title','book-author','book-genre','book-cover','parent','progress','description','tags','body']) $(id).disabled=busy;
   $('category').disabled=busy||current?.meta.kind!=='article';
   document.querySelectorAll('[data-insert]').forEach(e=>e.disabled=busy);
   document.querySelectorAll('[data-new],.doc').forEach(e=>e.disabled=busy);
@@ -135,7 +139,8 @@ function open(doc) {
   $('title').value=m.title||'';$('date').value=m.date||today();$('description').value=m.description||'';
   $('tags').value=(m.tags||[]).join(', ');$('body').value=current.body||'';
   $('book-title').value=m.bookTitle||'';$('book-author').value=m.bookAuthor||'';$('progress').value=m.progress||'';
-  $('book-fields').hidden=kind!=='review';$('log-fields').hidden=kind!=='reading-log';
+  $('book-genre').value=allowedBookGenres.includes(m.bookGenre)?m.bookGenre:'other';$('book-cover').value=m.bookCover||'';
+  $('book-extra').hidden=kind!=='review';$('book-fields').hidden=kind!=='review';$('log-fields').hidden=kind!=='reading-log';
   $('reading-note').hidden=kind==='article';
   for(const o of $('category').options)o.disabled=kind==='article'?o.value==='reading':o.value!=='reading';
   $('category').value=kind==='article'?(m.category==='reading'?'journal':m.category):'reading';
@@ -153,14 +158,18 @@ function updateEditor() {
 function collect() {
   const kind=current.meta.kind;
   const meta={...current.meta,title:$('title').value.trim(),date:$('date').value,description:$('description').value.trim(),category:kind==='article'?$('category').value:'reading',tags:$('tags').value.split(',').map(s=>s.trim()).filter(Boolean),kind};
-  delete meta.bookTitle;delete meta.bookAuthor;delete meta.progress;delete meta.parent;
-  if(kind==='review'){meta.bookTitle=$('book-title').value.trim();meta.bookAuthor=$('book-author').value.trim();}
+  delete meta.bookTitle;delete meta.bookAuthor;delete meta.bookGenre;delete meta.bookCover;delete meta.progress;delete meta.parent;
+  if(kind==='review'){meta.bookTitle=$('book-title').value.trim();meta.bookAuthor=$('book-author').value.trim();meta.bookGenre=$('book-genre').value;const cover=$('book-cover').value.trim();if(cover)meta.bookCover=cover;}
   if(kind==='reading-log'){meta.parent=$('parent').value;meta.progress=$('progress').value.trim();}
   return {id:current.id,sha:current.sha,meta,body:$('body').value};
 }
 function validate(doc,publishing=false) {
   if(!validDoc(doc)||!doc.meta.title.trim())throw new Error('제목과 작성일을 입력하세요.');
   if(doc.meta.kind==='review'&&!doc.meta.bookTitle)throw new Error('책 제목을 입력하세요.');
+  if(doc.meta.kind==='review'){
+    if(!allowedBookGenres.includes(doc.meta.bookGenre))throw new Error('책 분야를 선택하세요.');
+    if(doc.meta.bookCover&&(!doc.meta.bookCover.startsWith(base+'/images/')||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(?:jpg|jpeg|png|webp|gif|avif)$/i.test(doc.meta.bookCover.slice((base+'/images/').length))))throw new Error('업로드한 표지 경로를 사용하거나 표지 입력을 비워 두세요.');
+  }
   if(doc.meta.kind==='reading-log'&&!combined().some(d=>d.id===doc.meta.parent && d.meta.kind==='review'))throw new Error('연결할 책 후기를 먼저 만들고 저장하세요.');
   if(publishing&&doc.meta.kind==='reading-log'&&!remote.some(d=>d.id===doc.meta.parent&&d.meta.kind==='review'&&!d.meta.draft))throw new Error('독서 기록을 공개하려면 먼저 연결된 책 후기를 발행하세요.');
   if(publishing && /<\/?[A-Za-z][\w-]*(?:\s|\/?>)/.test(doc.body))throw new Error('보안을 위해 HTML 태그 대신 Markdown 형식을 사용하세요.');
@@ -203,7 +212,7 @@ async function publish(event) {
   }catch(e){notice(e.message||'발행 실패',true);}
   finally{lock(false);}
 }
-async function upload(file) {
+async function upload(file,asCover=false) {
   if(!file||!token||busy)return;
   const formats={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/avif':'avif'};
   if(!formats[file.type]||file.size>8*1024*1024){notice('JPEG, PNG, WebP, GIF, AVIF 형식의 8MB 이하 이미지를 선택하세요.',true);return;}
@@ -212,8 +221,8 @@ async function upload(file) {
   try {
     const name=uid()+'.'+formats[file.type],path='public/images/'+name;
     await api(repo+'/contents/'+path,{method:'PUT',body:{message:'Upload image: '+name,content:bytesTo64(new Uint8Array(await file.arrayBuffer())),branch}});
-    insertText('\n![사진 설명]('+base+'/images/'+name+')\n');
-    notice('사진을 GitHub에 업로드했습니다. 삽입된 Markdown의 “사진 설명”을 바꿔 주세요.');
+    if(asCover){$('book-cover').value=base+'/images/'+name;dirty=true;updateEditor();notice('책 표지를 업로드했습니다. 후기를 저장하면 책 목록에도 표시됩니다.');}
+    else{insertText('\n![사진 설명]('+base+'/images/'+name+')\n');notice('사진을 GitHub에 업로드했습니다. 삽입된 Markdown의 “사진 설명”을 바꿔 주세요.');}
   }catch(e){notice(e.message||'사진 업로드 실패',true);}finally{lock(false);}
 }
 function exportBackup(){
@@ -242,6 +251,7 @@ $('editor-form').addEventListener('submit',publish);
 $('local-save').addEventListener('click',saveLocal);
 $('discard').addEventListener('click',()=>{if(confirm('이 브라우저의 초안만 삭제할까요? 이미 공개된 글은 삭제하지 않습니다.')){try {persist(drafts.filter(d=>d.id!==current.id));const r=remote.find(d=>d.id===current.id);open(r||defaultDoc());notice('로컬 초안을 삭제했습니다.');}catch(e){notice(e.message,true);}}});
 $('image').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';upload(file);});
+$('cover-image').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';upload(file,true);});
 $('export').addEventListener('click',exportBackup);
 $('import').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';importBackup(file);});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
