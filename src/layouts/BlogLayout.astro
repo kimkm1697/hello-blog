@@ -6,24 +6,24 @@ const { page = 'home', category, post, frontmatter, readingLogs = [] } = Astro.p
 const mode = frontmatter?.page || page;
 const allPosts = (await getCollection('posts', ({ data }) => !data.draft && data.kind !== 'reading-log'))
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-const selectedCategory = categories.find(item => item.id === category);
+const articleCategories = categories.filter(item => item.id !== 'reading');
+const articlePosts = allPosts.filter(item => item.data.kind === 'article' && item.data.category !== 'reading');
+const selectedCategory = articleCategories.find(item => item.id === category);
 const postCategory = categories.find(item => item.id === post?.data.category);
-const visiblePosts = mode === 'category' ? allPosts.filter(item => item.data.category === category) : allPosts;
-const latest = allPosts.slice(0, 5);
+const visiblePosts = mode === 'category' ? articlePosts.filter(item => item.data.category === category) : articlePosts;
+const latest = articlePosts.slice(0, 5);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const href = (slug = '') => base + '/' + (slug ? slug.replace(/^\/+|\/+$/g, '') + '/' : '');
 const categoryHref = (id) => id === 'reading' ? href('books') : href('articles/' + id);
 const postHref = (item) => href('posts/' + item.id);
-const count = (id) => allPosts.filter(item => item.data.category === id).length;
-const books = allPosts.filter(item => item.data.kind === 'review');
-const publicLogs = mode === 'books' ? await getCollection('posts', ({ data }) => !data.draft && data.kind === 'reading-log') : [];
+const books = allPosts.filter(item => item.data.kind === 'review' && item.data.category === 'reading');
+const count = (id) => id === 'reading' ? books.length : articlePosts.filter(item => item.data.category === id).length;
 const bookGenre = (item) => bookGenres.find(g => g.id === item?.data.bookGenre)?.label || 'Other';
 const coverFor = (item) => {
   const cover = item?.data.bookCover;
   const prefix = base + '/images/';
   return typeof cover === 'string' && cover.startsWith(prefix) && /^[a-zA-Z0-9_.-]+$/.test(cover.slice(prefix.length)) ? cover : '';
 };
-const logsCount = (item) => publicLogs.filter(log => log.data.parent === item.id).length;
 const date = (value) => value.toISOString().slice(0, 10).replace(/-/g, '.');
 const title = mode === 'post' ? post.data.title : mode === 'category' ? selectedCategory.label :
   mode === 'books' ? 'Books' : mode === 'articles' ? 'Articles' : mode === 'projects' ? 'Projects' : mode === 'about' ? 'About' : "Kevin's Notes";
@@ -64,7 +64,7 @@ const nav = [
         <div class="topic-grid">
           {categories.map(item => <a class="topic" href={categoryHref(item.id)}>
             <div class="topic-top"><h3>{item.label}</h3><span class="arrow" aria-hidden="true">↗</span></div>
-            <p>{item.description}</p><span class="topic-count">{count(item.id)}개의 글</span>
+            <p>{item.description}</p><span class="topic-count">{count(item.id)}{item.id === 'reading' ? '권의 후기' : '개의 글'}</span>
           </a>)}
         </div>
       </section>
@@ -79,26 +79,23 @@ const nav = [
       </section>
     </>}
     {['articles','category'].includes(mode) && <section class="archive">
-      <div class="page-heading">
-        <p class="eyebrow">{mode === 'category' ? 'ARTICLES' : 'ALL POSTS'}</p>
-        <h1>{mode === 'category' ? selectedCategory.label : 'Articles'}</h1>
-        {mode === 'category' && <p>{selectedCategory.description}</p>}
+      <div class="page-heading archive-heading">
+        <h1>Articles</h1>
+        <nav aria-label="게시판" class="article-tabs">
+          <a class:list={['article-tab', {selected: mode === 'articles'}]} href={href('articles')} aria-current={mode === 'articles' ? 'page' : undefined}>All</a>
+          {articleCategories.map(item => <a class:list={['article-tab', {selected: category === item.id}]} href={categoryHref(item.id)} aria-current={category === item.id ? 'page' : undefined}>{item.label}</a>)}
+        </nav>
       </div>
-      <div class="archive-grid">
-        <aside aria-label="글 카테고리" class="taxonomy">
-          <a class:list={['taxonomy-link', {selected: mode === 'articles'}]} href={href('articles')} aria-current={mode === 'articles' ? 'page' : undefined}><span>All Articles</span><span>{allPosts.length}</span></a>
-          {categories.map(item => <a class:list={['taxonomy-link', {selected: category === item.id}]} href={categoryHref(item.id)} aria-current={category === item.id ? 'page' : undefined}><span>{item.label}</span><span>{count(item.id)}</span></a>)}
-        </aside>
-        <section aria-label="게시글 목록" class="archive-list">
-          <div class="archive-count">{visiblePosts.length}개의 글</div>
-          {visiblePosts.length ? <div class="post-list">
-            {visiblePosts.map(item => <a class="post-row" href={postHref(item)}>
-              <div><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><h3>{item.data.title}</h3>{item.data.description && <p>{item.data.description}</p>}</div>
-              <time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time>
-            </a>)}
-          </div> : <p class="empty">이 게시판에 아직 발행된 글이 없습니다.</p>}
-        </section>
-      </div>
+      <section aria-label="게시글 목록" class="archive-list">
+        {mode === 'category' && <p class="archive-description">{selectedCategory?.description}</p>}
+        <div class="archive-count">{visiblePosts.length}개의 글</div>
+        {visiblePosts.length ? <div class="post-list">
+          {visiblePosts.map(item => <a class="post-row" href={postHref(item)}>
+            <div><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><h3>{item.data.title}</h3>{item.data.description && <p>{item.data.description}</p>}</div>
+            <time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time>
+          </a>)}
+        </div> : <p class="empty">이 게시판에 아직 발행된 글이 없습니다.</p>}
+      </section>
     </section>}
     {mode === 'books' && <section class="books-archive" data-books>
       <div class="books-intro">
@@ -122,22 +119,22 @@ const nav = [
           {bookGenres.map(g => <button type="button" data-genre-filter={g.id} aria-pressed="false">{g.label} <span>{books.filter(b => b.data.bookGenre === g.id).length}</span></button>)}
         </div>
         <div class="books-results"><span data-book-count aria-live="polite">{books.length}개의 후기</span><span>최근 작성순</span></div>
-        {books.length > 0 ? <div class="books-grid">
-          {books.map((book) => <a class="book-card" href={postHref(book)} data-book-card data-genre={book.data.bookGenre} data-search={[book.data.title,book.data.bookTitle,book.data.bookAuthor,book.data.description,...book.data.tags].filter(Boolean).join(' ').toLowerCase()}>
-            <div class="book-visual">
-              {coverFor(book) ? <img src={coverFor(book)} alt={(book.data.bookTitle || book.data.title) + ' 표지'} loading="lazy" /> :
-                <div class="cover-fallback" aria-hidden="true"><span>{book.data.bookTitle || book.data.title}</span><small>{book.data.bookAuthor || ''}</small></div>}
-            </div>
-            <div class="book-card-body">
-              <span class="post-category">{bookGenre(book)}</span>
-              <h3>{book.data.title}</h3>
-              <p class="book-credit">{book.data.bookTitle}{book.data.bookAuthor && ' · ' + book.data.bookAuthor}</p>
-              {book.data.description && <p class="book-summary">{book.data.description}</p>}
-              <div class="book-card-foot"><time datetime={book.data.date.toISOString()}>{date(book.data.date)}</time><span>기록 {logsCount(book)}개</span></div>
-            </div>
-          </a>)}
-        </div> : <div class="books-empty"><div class="empty-book" aria-hidden="true"><span></span><span></span><span></span></div><div><h3>아직 공개된 독서 후기가 없습니다.</h3><p>첫 책을 등록하면 책 표지, 저자, 후기와 날짜별 독서 기록이 이곳에 모입니다.</p></div></div>}
-        <p class="empty" data-books-no-results hidden>검색 조건에 맞는 독서 후기가 없습니다.</p>
+        <div class="books-table-wrap" role="region" aria-label="독서 후기 목록" tabindex="0">
+          <table class="books-table">
+            <colgroup><col class="book-title-col"/><col class="book-author-col"/><col class="book-date-col"/><col class="book-genre-col"/></colgroup>
+            <thead><tr><th scope="col">책 제목</th><th scope="col">저자</th><th scope="col">후기 작성 날짜</th><th scope="col">카테고리</th></tr></thead>
+            <tbody>
+              {books.map(book => <tr data-book-card data-genre={book.data.bookGenre} data-search={[book.data.title,book.data.bookTitle,book.data.bookAuthor,book.data.description,...book.data.tags].filter(Boolean).join(' ').toLowerCase()}>
+                <td><a class="book-title-link" href={postHref(book)}>{book.data.bookTitle || book.data.title}</a></td>
+                <td>{book.data.bookAuthor || '—'}</td>
+                <td><time datetime={book.data.date.toISOString()}>{date(book.data.date)}</time></td>
+                <td><span class="book-genre">{bookGenre(book)}</span></td>
+              </tr>)}
+              {books.length === 0 && <tr><td class="books-empty-cell" colspan="4">아직 공개된 독서 후기가 없습니다.</td></tr>}
+              <tr data-books-no-results hidden><td class="books-empty-cell" colspan="4">검색 조건에 맞는 독서 후기가 없습니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </section>}
     {mode === 'post' && <article class="article">
@@ -163,7 +160,7 @@ const nav = [
           </li>)}
         </ol> : <p class="empty">공개된 독서 기록이 아직 없습니다.</p>}
       </section>}
-      <div class="article-end"><a href={href('articles')}>← 전체 글로 돌아가기</a></div>
+      <div class="article-end"><a href={post.data.kind === 'review' ? href('books') : href('articles')}>{post.data.kind === 'review' ? '← 독서 후기 목록으로 돌아가기' : '← 전체 글로 돌아가기'}</a></div>
     </article>}
     {mode === 'projects' && <section class="simple-page">
       <h1>Projects</h1><p class="intro">직접 만들고 실험한 프로젝트.</p>
@@ -254,18 +251,18 @@ const nav = [
   .page-heading { padding-bottom:29px; border-bottom:1px solid var(--line); margin-bottom:32px; }
   .page-heading h1 { margin-bottom:10px; }
   .page-heading>p:last-child { margin-bottom:0; }
-  .archive-grid { display:grid; grid-template-columns:235px minmax(0,1fr); gap:44px; }
-  .taxonomy { display:flex; flex-direction:column; gap:4px; }
-  .taxonomy-link { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:14px; color:var(--muted); padding:12px 11px; border-radius:5px; }
-  .taxonomy-link span:first-child { line-height:1.4; font-weight:600; }
-  .taxonomy-link span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; font-size:12px; }
-  .taxonomy-link.selected { background:#e9eee6; color:var(--accent); }
-  .taxonomy-link:hover { background:#efefe8; }
+  .archive-heading { padding-bottom:0; margin-bottom:27px; }
+  .archive-heading h1 { margin-bottom:25px; }
+  .article-tabs { display:flex; flex-wrap:wrap; gap:0 26px; align-items:stretch; }
+  .article-tabs .article-tab { font-size:14px; font-weight:650; padding:12px 0 15px; margin-bottom:-1px; border-bottom:2px solid transparent; white-space:nowrap; }
+  .article-tabs .article-tab.selected { color:var(--ink); border-bottom-color:var(--accent); }
+  .article-tabs .article-tab:hover { color:var(--accent); }
+  .archive-description { color:var(--muted); font-size:15px; line-height:1.65; margin:0 0 22px; }
   .archive-count { font-size:13px; color:var(--muted); margin:8px 0 12px; }
   .empty { color:var(--muted); border-top:1px solid var(--line); padding:32px 0; font-size:15px; }
   .article { max-width:720px; margin:0 auto; padding:70px 0 100px; }
   .article-heading { padding:32px 0 28px; border-bottom:1px solid var(--line); }
-  .article-heading h1 { font-size:clamp(42px,6vw,65px); margin-bottom:16px; }
+  .article-heading h1 { font-size:clamp(42px,6vw,65px); margin-bottom:16px; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; }
   .tags { display:flex; gap:8px; flex-wrap:wrap; margin-top:17px; }
   .tags span { background:#e9eee6; color:var(--accent); font-size:12px; border-radius:4px; padding:4px 9px; }
   .prose { font-size:18px; line-height:1.9; overflow-wrap:anywhere; }
@@ -299,28 +296,21 @@ const nav = [
   .genre-filters button[aria-pressed='true'] { background:var(--accent); color:white; border-color:var(--accent); }
   .genre-filters button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   .books-results { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); padding:18px 0; }
-  .books-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
-  .book-card { display:flex; flex-direction:column; min-width:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--panel); }
-  .book-card:hover { border-color:var(--accent); }
-  .book-card:hover h3 { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
-  .book-visual { display:flex; align-items:center; justify-content:center; min-height:215px; height:clamp(195px,24vw,245px); padding:18px; background:#e9e8df; border-bottom:1px solid var(--line); }
-  .book-visual img { height:100%; max-width:100%; object-fit:contain; filter:drop-shadow(3px 6px 5px rgba(33,36,30,.15)); }
-  .cover-fallback { display:flex; flex-direction:column; justify-content:space-between; width:130px; max-width:100%; height:175px; max-height:100%; padding:18px 13px; background:#41634d; color:#f7f5eb; border-left:7px solid #2c4b38; box-shadow:4px 6px 9px #25282226; }
-  .cover-fallback span { font:700 19px/1.35 Georgia,'Malgun Gothic',serif; overflow:hidden; overflow-wrap:anywhere; }
-  .cover-fallback small { font-size:11px; overflow-wrap:anywhere; }
-  .book-card-body { padding:18px; display:flex; flex-direction:column; flex:1; gap:8px; }
-  .book-card-body h3 { font-size:21px; letter-spacing:-.04em; line-height:1.35; margin:0; overflow-wrap:anywhere; }
-  .book-credit { font-size:13px; color:var(--muted); line-height:1.6; margin:0; }
-  .book-summary { font-size:14px; color:var(--ink); line-height:1.65; margin:0; }
-  .book-card-foot { display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--line); margin-top:auto; padding-top:10px; color:var(--muted); font-size:11px; }
-  .book-card-foot time { font-size:11px; }
-  .books-empty { display:flex; align-items:center; gap:26px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:34px; min-height:170px; }
-  .books-empty h3 { font-size:20px; letter-spacing:-.035em; margin:0 0 10px; }
-  .books-empty p { color:var(--muted); font-size:14px; line-height:1.65; margin:0; max-width:530px; }
-  .empty-book { display:flex; flex-shrink:0; gap:6px; align-items:end; width:62px; height:75px; }
-  .empty-book span { display:block; width:14px; height:60px; border:1px solid #a9bbaa; border-radius:2px; background:#e6ebe2; }
-  .empty-book span:nth-child(2) { height:74px; background:#dce6d8; }
-  .empty-book span:nth-child(3) { height:54px; transform:rotate(-9deg); transform-origin:bottom; background:#cadbc8; }
+  .books-table-wrap { overflow-x:auto; border-top:1px solid var(--line); }
+  .books-table-wrap:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+  .books-table { border-collapse:collapse; width:100%; table-layout:fixed; min-width:630px; text-align:left; }
+  .book-title-col { width:39%; }
+  .book-author-col { width:22%; }
+  .book-date-col { width:18%; }
+  .book-genre-col { width:21%; }
+  .books-table thead th { font-size:12px; font-weight:650; color:var(--muted); border-bottom:1px solid var(--line); padding:14px 15px 14px 0; }
+  .books-table tbody td { font-size:15px; line-height:1.65; padding:22px 15px 22px 0; border-bottom:1px solid var(--line); vertical-align:middle; overflow-wrap:anywhere; }
+  .books-table tbody tr:not([data-books-no-results]):hover { background:#f2f3ed; }
+  .books-table .book-title-link { display:inline-block; font-size:20px; font-weight:700; letter-spacing:-.035em; line-height:1.45; }
+  .book-title-link:hover { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+  .books-table time { font-size:14px; }
+  .book-genre { color:var(--accent); font-size:13px; font-weight:650; }
+  .books-table .books-empty-cell { color:var(--muted); font-size:14px; padding:36px 0; text-align:center; }
   .book-detail { display:flex; align-items:center; gap:15px; margin-bottom:18px; }
   .book-detail img { width:66px; max-height:92px; object-fit:contain; }
   .book-detail p { margin:0 0 5px; }
@@ -340,16 +330,13 @@ const nav = [
   .simple-page h1 { margin-bottom:25px; }
   .about-copy { border-top:1px solid var(--line); padding-top:28px; }
   .footer { display:flex; justify-content:space-between; gap:20px; padding:25px 0 36px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
-  @media(max-width:850px) { .books-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media(max-width:680px) {
     .books-archive { padding:46px 0 65px; }
     .books-intro { align-items:flex-start; flex-direction:column; gap:12px; margin-bottom:28px; }
     .books-filter-head { align-items:flex-start; flex-direction:column; gap:12px; }
     .books-search { width:100%; }
-    .books-empty { padding:22px; gap:14px; }
-    .books-empty h3 { font-size:18px; }
-    .books-grid { grid-template-columns:1fr; }
-    .book-visual { height:220px; }
+    .books-table .book-title-link { font-size:17px; }
+    .books-table tbody td { font-size:14px; padding-block:18px; }
     .prose blockquote { font-size:18px; }
 
     .shell { width:calc(100% - 36px); }
@@ -363,8 +350,8 @@ const nav = [
     .topic-grid { grid-template-columns:1fr; }
     .topic { min-height:125px; }
     .archive,.simple-page,.article { padding:46px 0 65px; }
-    .archive-grid { grid-template-columns:1fr; gap:26px; }
-    .taxonomy { padding-bottom:16px; border-bottom:1px solid var(--line); }
+    .article-tabs { gap:0 16px; }
+    .article-tabs .article-tab { font-size:13px; padding:10px 0 13px; }
     .post-row { gap:12px; }
     .post-row h3 { font-size:21px; } time { font-size:12px; }
     .prose { font-size:17px; }
