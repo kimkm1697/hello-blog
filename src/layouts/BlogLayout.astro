@@ -1,6 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
-import { categories } from '../lib/categories';
+import { categories, bookGenres } from '../lib/categories';
 
 const { page = 'home', category, post, frontmatter, readingLogs = [] } = Astro.props;
 const mode = frontmatter?.page || page;
@@ -12,16 +12,25 @@ const visiblePosts = mode === 'category' ? allPosts.filter(item => item.data.cat
 const latest = allPosts.slice(0, 5);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const href = (slug = '') => base + '/' + (slug ? slug.replace(/^\/+|\/+$/g, '') + '/' : '');
-const categoryHref = (id) => href('articles/' + id);
+const categoryHref = (id) => id === 'reading' ? href('books') : href('articles/' + id);
 const postHref = (item) => href('posts/' + item.id);
 const count = (id) => allPosts.filter(item => item.data.category === id).length;
+const books = allPosts.filter(item => item.data.kind === 'review');
+const publicLogs = mode === 'books' ? await getCollection('posts', ({ data }) => !data.draft && data.kind === 'reading-log') : [];
+const bookGenre = (item) => bookGenres.find(g => g.id === item?.data.bookGenre)?.label || 'Other';
+const coverFor = (item) => {
+  const cover = item?.data.bookCover;
+  const prefix = base + '/images/';
+  return typeof cover === 'string' && cover.startsWith(prefix) && /^[a-zA-Z0-9_.-]+$/.test(cover.slice(prefix.length)) ? cover : '';
+};
+const logsCount = (item) => publicLogs.filter(log => log.data.parent === item.id).length;
 const date = (value) => value.toISOString().slice(0, 10).replace(/-/g, '.');
 const title = mode === 'post' ? post.data.title : mode === 'category' ? selectedCategory.label :
-  mode === 'articles' ? 'Articles' : mode === 'projects' ? 'Projects' : mode === 'about' ? 'About' : "Kevin's Notes";
+  mode === 'books' ? 'Books' : mode === 'articles' ? 'Articles' : mode === 'projects' ? 'Projects' : mode === 'about' ? 'About' : "Kevin's Notes";
 const nav = [
   { name: 'Home', url: href(), active: mode === 'home' },
   { name: 'Articles', url: href('articles'), active: ['articles','category','post'].includes(mode) && category !== 'reading' && post?.data.category !== 'reading' },
-  { name: 'Reading', url: categoryHref('reading'), active: category === 'reading' || post?.data.category === 'reading' },
+  { name: 'Books', url: categoryHref('reading'), active: mode === 'books' || category === 'reading' || post?.data.category === 'reading' },
   { name: 'Projects', url: href('projects'), active: mode === 'projects' },
   { name: 'About', url: href('about'), active: mode === 'about' },
 ];
@@ -91,11 +100,54 @@ const nav = [
         </section>
       </div>
     </section>}
+    {mode === 'books' && <section class="books-archive" data-books>
+      <div class="books-intro">
+        <div>
+          <h1>Books</h1>
+          <p class="intro">읽은 책에 대한 생각을 정리하고, 한 권씩 쌓아가는 독서 기록.</p>
+        </div>
+        <span class="books-total">{books.length}권의 후기</span>
+      </div>
+      <section class="books-browser" aria-label="독서 후기 탐색">
+        <div class="books-filter-head">
+          <h2>Book Reviews</h2>
+          <label class="books-search">
+            <span class="visually-hidden">책 제목, 저자, 후기 검색</span>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input data-book-search type="search" placeholder="책 제목, 저자 검색" />
+          </label>
+        </div>
+        <div class="genre-filters" role="group" aria-label="책 분야">
+          <button type="button" data-genre-filter="all" aria-pressed="true">All <span>{books.length}</span></button>
+          {bookGenres.map(g => <button type="button" data-genre-filter={g.id} aria-pressed="false">{g.label} <span>{books.filter(b => b.data.bookGenre === g.id).length}</span></button>)}
+        </div>
+        <div class="books-results"><span data-book-count aria-live="polite">{books.length}개의 후기</span><span>최근 작성순</span></div>
+        {books.length > 0 ? <div class="books-grid">
+          {books.map((book) => <a class="book-card" href={postHref(book)} data-book-card data-genre={book.data.bookGenre} data-search={[book.data.title,book.data.bookTitle,book.data.bookAuthor,book.data.description,...book.data.tags].filter(Boolean).join(' ').toLowerCase()}>
+            <div class="book-visual">
+              {coverFor(book) ? <img src={coverFor(book)} alt={(book.data.bookTitle || book.data.title) + ' 표지'} loading="lazy" /> :
+                <div class="cover-fallback" aria-hidden="true"><span>{book.data.bookTitle || book.data.title}</span><small>{book.data.bookAuthor || ''}</small></div>}
+            </div>
+            <div class="book-card-body">
+              <span class="post-category">{bookGenre(book)}</span>
+              <h3>{book.data.title}</h3>
+              <p class="book-credit">{book.data.bookTitle}{book.data.bookAuthor && ' · ' + book.data.bookAuthor}</p>
+              {book.data.description && <p class="book-summary">{book.data.description}</p>}
+              <div class="book-card-foot"><time datetime={book.data.date.toISOString()}>{date(book.data.date)}</time><span>기록 {logsCount(book)}개</span></div>
+            </div>
+          </a>)}
+        </div> : <div class="books-empty"><div class="empty-book" aria-hidden="true"><span></span><span></span><span></span></div><div><h3>아직 공개된 독서 후기가 없습니다.</h3><p>첫 책을 등록하면 책 표지, 저자, 후기와 날짜별 독서 기록이 이곳에 모입니다.</p></div></div>}
+        <p class="empty" data-books-no-results hidden>검색 조건에 맞는 독서 후기가 없습니다.</p>
+      </section>
+    </section>}
     {mode === 'post' && <article class="article">
       <a class="back" href={categoryHref(post.data.category)}>← {postCategory?.label || 'Articles'}</a>
       <header class="article-heading">
         <h1>{post.data.title}</h1>
-        {post.data.kind === 'review' && <p class="book-meta">{post.data.bookTitle}{post.data.bookAuthor && ' · ' + post.data.bookAuthor}</p>}
+        {post.data.kind === 'review' && <div class="book-detail">
+          {coverFor(post) && <img src={coverFor(post)} alt={(post.data.bookTitle || post.data.title) + ' 표지'} />}
+          <div><p class="post-category">{bookGenre(post)}</p><p class="book-meta">{post.data.bookTitle}{post.data.bookAuthor && ' · ' + post.data.bookAuthor}</p></div>
+        </div>}
         <time datetime={post.data.date.toISOString()}>{date(post.data.date)}</time>
         {post.data.tags.length > 0 && <div class="tags">{post.data.tags.map(tag=><span>{tag}</span>)}</div>}
       </header>
@@ -128,6 +180,31 @@ const nav = [
     </section>}
   </main>
   <footer class="shell footer"><span>Kevin’s Notes</span><a href={href('about')}>About</a></footer>
+  <script>
+    const archive = document.querySelector<HTMLElement>('[data-books]');
+    if (archive) {
+      const cards = [...archive.querySelectorAll<HTMLElement>('[data-book-card]')];
+      const filters = [...archive.querySelectorAll<HTMLButtonElement>('[data-genre-filter]')];
+      const search = archive.querySelector<HTMLInputElement>('[data-book-search]');
+      const count = archive.querySelector<HTMLElement>('[data-book-count]');
+      const empty = archive.querySelector<HTMLElement>('[data-books-no-results]');
+      let genre = 'all';
+      function updateBooks() {
+        const query = search?.value.trim().toLowerCase() || '';
+        let shown = 0;
+        for (const card of cards) {
+          const match = (genre === 'all' || card.dataset.genre === genre) && (!query || (card.dataset.search || '').includes(query));
+          card.hidden = !match;
+          if (match) shown++;
+        }
+        if(count) count.textContent = shown + '개의 후기';
+        if(empty) empty.hidden = !cards.length || shown !== 0;
+        for(const filter of filters) filter.setAttribute('aria-pressed', String(filter.dataset.genreFilter === genre));
+      }
+      for(const filter of filters) filter.addEventListener('click', () => { genre = filter.dataset.genreFilter || 'all'; updateBooks(); });
+      search?.addEventListener('input', updateBooks);
+    }
+  </script>
 </body>
 </html>
 <style is:global>
@@ -198,7 +275,55 @@ const nav = [
   .prose h3 { font-size:22px; margin:1.7em 0 .6em; }
   .prose a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
   .prose img { max-width:100%; height:auto; border-radius:5px; }
-  .prose blockquote { margin:1.4em 0; padding-left:20px; border-left:3px solid var(--accent); color:var(--muted); }
+  .prose blockquote { margin:1.7em 0; padding:18px 20px; border-left:4px solid var(--accent); background:#eef2ec; color:#415144; font-size:20px; line-height:1.75; }
+  .prose blockquote p:last-child { margin:0; }
+  .prose hr { border:0; border-top:1px solid var(--line); margin:38px 0; }
+  .prose code:not(pre code) { background:#eceee8; padding:2px 5px; border-radius:4px; }
+  .prose pre { background:#27362e; color:#f4f5ed; }
+  .prose thead th { background:#efeee8; font-weight:700; }
+  .prose th,.prose td { vertical-align:top; }
+  .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  [hidden] { display:none !important; }
+  .books-archive { padding:72px 0 100px; }
+  .books-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; border-bottom:1px solid var(--line); padding-bottom:28px; margin-bottom:38px; }
+  .books-intro h1 { font-family:Georgia,'Times New Roman',serif; letter-spacing:-.045em; font-size:clamp(52px,8vw,88px); }
+  .books-intro .intro { margin:0; }
+  .books-total { font-size:14px; color:var(--muted); white-space:nowrap; padding-bottom:5px; }
+  .books-filter-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px; }
+  .books-search { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); padding:8px 12px; color:var(--muted); width:min(280px,100%); }
+  .books-search input { border:0; min-width:0; width:100%; background:transparent; font:inherit; color:var(--ink); outline:0; font-size:13px; }
+  .books-search:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+  .genre-filters { display:flex; flex-wrap:wrap; gap:8px; padding-bottom:23px; border-bottom:1px solid var(--line); }
+  .genre-filters button { border:1px solid var(--line); color:var(--muted); background:var(--panel); font:inherit; font-size:13px; padding:9px 12px; border-radius:5px; cursor:pointer; }
+  .genre-filters button span { font-size:11px; margin-left:5px; }
+  .genre-filters button[aria-pressed='true'] { background:var(--accent); color:white; border-color:var(--accent); }
+  .genre-filters button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .books-results { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); padding:18px 0; }
+  .books-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+  .book-card { display:flex; flex-direction:column; min-width:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--panel); }
+  .book-card:hover { border-color:var(--accent); }
+  .book-card:hover h3 { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+  .book-visual { display:flex; align-items:center; justify-content:center; min-height:215px; height:clamp(195px,24vw,245px); padding:18px; background:#e9e8df; border-bottom:1px solid var(--line); }
+  .book-visual img { height:100%; max-width:100%; object-fit:contain; filter:drop-shadow(3px 6px 5px rgba(33,36,30,.15)); }
+  .cover-fallback { display:flex; flex-direction:column; justify-content:space-between; width:130px; max-width:100%; height:175px; max-height:100%; padding:18px 13px; background:#41634d; color:#f7f5eb; border-left:7px solid #2c4b38; box-shadow:4px 6px 9px #25282226; }
+  .cover-fallback span { font:700 19px/1.35 Georgia,'Malgun Gothic',serif; overflow:hidden; overflow-wrap:anywhere; }
+  .cover-fallback small { font-size:11px; overflow-wrap:anywhere; }
+  .book-card-body { padding:18px; display:flex; flex-direction:column; flex:1; gap:8px; }
+  .book-card-body h3 { font-size:21px; letter-spacing:-.04em; line-height:1.35; margin:0; overflow-wrap:anywhere; }
+  .book-credit { font-size:13px; color:var(--muted); line-height:1.6; margin:0; }
+  .book-summary { font-size:14px; color:var(--ink); line-height:1.65; margin:0; }
+  .book-card-foot { display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--line); margin-top:auto; padding-top:10px; color:var(--muted); font-size:11px; }
+  .book-card-foot time { font-size:11px; }
+  .books-empty { display:flex; align-items:center; gap:26px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:34px; min-height:170px; }
+  .books-empty h3 { font-size:20px; letter-spacing:-.035em; margin:0 0 10px; }
+  .books-empty p { color:var(--muted); font-size:14px; line-height:1.65; margin:0; max-width:530px; }
+  .empty-book { display:flex; flex-shrink:0; gap:6px; align-items:end; width:62px; height:75px; }
+  .empty-book span { display:block; width:14px; height:60px; border:1px solid #a9bbaa; border-radius:2px; background:#e6ebe2; }
+  .empty-book span:nth-child(2) { height:74px; background:#dce6d8; }
+  .empty-book span:nth-child(3) { height:54px; transform:rotate(-9deg); transform-origin:bottom; background:#cadbc8; }
+  .book-detail { display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .book-detail img { width:66px; max-height:92px; object-fit:contain; }
+  .book-detail p { margin:0 0 5px; }
   .prose pre { padding:18px; overflow:auto; border-radius:5px; font-size:14px; }
   .prose code { font-size:.86em; }
   .prose table { width:100%; border-collapse:collapse; font-size:15px; }
@@ -215,7 +340,18 @@ const nav = [
   .simple-page h1 { margin-bottom:25px; }
   .about-copy { border-top:1px solid var(--line); padding-top:28px; }
   .footer { display:flex; justify-content:space-between; gap:20px; padding:25px 0 36px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+  @media(max-width:850px) { .books-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media(max-width:680px) {
+    .books-archive { padding:46px 0 65px; }
+    .books-intro { align-items:flex-start; flex-direction:column; gap:12px; margin-bottom:28px; }
+    .books-filter-head { align-items:flex-start; flex-direction:column; gap:12px; }
+    .books-search { width:100%; }
+    .books-empty { padding:22px; gap:14px; }
+    .books-empty h3 { font-size:18px; }
+    .books-grid { grid-template-columns:1fr; }
+    .book-visual { height:220px; }
+    .prose blockquote { font-size:18px; }
+
     .shell { width:calc(100% - 36px); }
     .header-inner { flex-direction:column; gap:0; align-items:flex-start; padding-top:20px; min-height:auto; }
     .wordmark { font-size:25px; }
