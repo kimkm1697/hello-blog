@@ -1,0 +1,28 @@
+---
+import { getCollection, render } from 'astro:content';
+import BlogLayout from '../layouts/BlogLayout.astro';
+import { categories } from '../lib/categories';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  return [
+    { params: { section: 'articles' }, props: { page: 'articles' } },
+    ...categories.map(category => ({
+      params: { section: 'articles/' + category.id },
+      props: { page: 'category', category: category.id },
+    })),
+    { params: { section: 'projects' }, props: { page: 'projects' } },
+    { params: { section: 'about' }, props: { page: 'about' } },
+    ...posts.map(post => ({
+      params: { section: 'posts/' + post.id },
+      props: { page: 'post', post },
+    })),
+  ];
+}
+
+const { page, category, post } = Astro.props;
+const Content = post ? (await render(post)).Content : null;
+---
+<BlogLayout page={page} category={category} post={post}>
+  {Content && <Content />}
+</BlogLayout>
