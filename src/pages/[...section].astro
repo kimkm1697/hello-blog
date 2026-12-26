@@ -13,7 +13,7 @@ export async function getStaticPaths() {
     })),
     { params: { section: 'projects' }, props: { page: 'projects' } },
     { params: { section: 'about' }, props: { page: 'about' } },
-    ...posts.map(post => ({
+    ...posts.filter(post => post.data.kind !== 'reading-log').map(post => ({
       params: { section: 'posts/' + post.id },
       props: { page: 'post', post },
     })),
@@ -22,7 +22,12 @@ export async function getStaticPaths() {
 
 const { page, category, post } = Astro.props;
 const Content = post ? (await render(post)).Content : null;
+const notes = post?.data.kind === 'review'
+  ? (await getCollection('posts', ({ data }) => !data.draft && data.kind === 'reading-log' && data.parent === post.id))
+    .sort((a,b) => a.data.date.valueOf() - b.data.date.valueOf())
+  : [];
+const readingLogs = await Promise.all(notes.map(async note => ({ note, Content: (await render(note)).Content })));
 ---
-<BlogLayout page={page} category={category} post={post}>
+<BlogLayout page={page} category={category} post={post} readingLogs={readingLogs}>
   {Content && <Content />}
 </BlogLayout>
