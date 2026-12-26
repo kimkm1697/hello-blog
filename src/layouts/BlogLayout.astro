@@ -17,7 +17,6 @@ const href = (slug = '') => base + '/' + (slug ? slug.replace(/^\/+|\/+$/g, '') 
 const categoryHref = (id) => id === 'reading' ? href('books') : href('articles/' + id);
 const postHref = (item) => href('posts/' + item.id);
 const books = allPosts.filter(item => item.data.kind === 'review' && item.data.category === 'reading');
-const count = (id) => id === 'reading' ? books.length : articlePosts.filter(item => item.data.category === id).length;
 const bookGenre = (item) => bookGenres.find(g => g.id === item?.data.bookGenre)?.label || 'Other';
 const coverFor = (item) => {
   const cover = item?.data.bookCover;
@@ -41,7 +40,7 @@ const nav = [
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content={post?.data.description || 'Product, Technology & Business — 프로덕트와 기술, 비즈니스에 대한 기록'} />
-  <meta name="theme-color" content="#f9f8f4" />
+  <meta name="theme-color" content="#173A2C" />
   <title>{mode === 'home' ? title : title + " | Kevin's Notes"}</title>
 </head>
 <body>
@@ -54,47 +53,59 @@ const nav = [
   <main class="shell">
     {mode === 'home' && <>
       <section class="hero">
-        <p class="eyebrow">PRODUCT, TECHNOLOGY &amp; BUSINESS</p>
         <h1>제품을 만들고,<br/>생각을 기록합니다.</h1>
         <p class="intro">커머스와 프로덕트, 기술과 비즈니스 사례를 탐구하고, 직접 만드는 과정에서 배운 것과 독서 기록을 남깁니다.</p>
-        <a class="primary-link" href={href('articles')}>전체 글 보기 <span aria-hidden="true">→</span></a>
       </section>
-      <section class="home-section">
-        <div class="section-head"><h2>Topics</h2><a href={href('articles')}>전체 게시판 <span aria-hidden="true">↗</span></a></div>
-        <div class="topic-grid">
-          {categories.map(item => <a class="topic" href={categoryHref(item.id)}>
-            <div class="topic-top"><h3>{item.label}</h3><span class="arrow" aria-hidden="true">↗</span></div>
-            <p>{item.description}</p><span class="topic-count">{count(item.id)}{item.id === 'reading' ? '권의 후기' : '개의 글'}</span>
-          </a>)}
-        </div>
-      </section>
-      <section class="home-section latest-section">
-        <div class="section-head"><h2>Recent Articles</h2><a href={href('articles')}>전체 보기 <span aria-hidden="true">↗</span></a></div>
-        {latest.length ? <div class="post-list">
-          {latest.map(item => <a class="post-row" href={postHref(item)}>
-            <div><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><h3>{item.data.title}</h3>{item.data.description && <p>{item.data.description}</p>}</div>
-            <time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time>
-          </a>)}
-        </div> : <p class="empty">아직 발행된 글이 없습니다.</p>}
-      </section>
+      <div class="home-columns">
+        <section class="recent-section" aria-label="최신 글">
+          <div class="section-head"><h2>Recent Articles</h2><a href={href('articles')}>전체 글 보기 <span aria-hidden="true">→</span></a></div>
+          {latest.length ? <div class="post-list home-post-list">
+            {latest.map(item => <a class="post-row" href={postHref(item)}>
+              <div class="post-meta"><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time></div>
+              <div class="post-text"><h3>{item.data.title}</h3>{item.data.description && <p>{item.data.description}</p>}</div>
+            </a>)}
+          </div> : <p class="empty">아직 발행된 글이 없습니다.</p>}
+        </section>
+        <aside class="home-topics">
+          <h2>Topics</h2>
+          <ul>
+            {articleCategories.map(item => <li><a href={categoryHref(item.id)}>{item.label}</a></li>)}
+          </ul>
+          <h2 class="reading-heading">Reading</h2>
+          <a class="reading-link" href={href('books')}>Books &amp; reading notes <span aria-hidden="true">→</span></a>
+        </aside>
+      </div>
     </>}
-    {['articles','category'].includes(mode) && <section class="archive">
+    {['articles','category'].includes(mode) && <section class="archive" data-articles>
       <div class="page-heading archive-heading">
         <h1>Articles</h1>
+        <p class="intro">{mode === 'category' ? selectedCategory?.description : '제품과 플랫폼, 데이터, 비즈니스에 대한 기록.'}</p>
         <nav aria-label="게시판" class="article-tabs">
           <a class:list={['article-tab', {selected: mode === 'articles'}]} href={href('articles')} aria-current={mode === 'articles' ? 'page' : undefined}>All</a>
           {articleCategories.map(item => <a class:list={['article-tab', {selected: category === item.id}]} href={categoryHref(item.id)} aria-current={category === item.id ? 'page' : undefined}>{item.label}</a>)}
         </nav>
       </div>
       <section aria-label="게시글 목록" class="archive-list">
-        {mode === 'category' && <p class="archive-description">{selectedCategory?.description}</p>}
-        <div class="archive-count">{visiblePosts.length}개의 글</div>
-        {visiblePosts.length ? <div class="post-list">
-          {visiblePosts.map(item => <a class="post-row" href={postHref(item)}>
-            <div><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><h3>{item.data.title}</h3>{item.data.description && <p>{item.data.description}</p>}</div>
-            <time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time>
-          </a>)}
-        </div> : <p class="empty">이 게시판에 아직 발행된 글이 없습니다.</p>}
+        {visiblePosts.length > 0 && <div class="archive-controls">
+          <label class="search-field">
+            <span class="visually-hidden">글 제목, 설명, 태그 검색</span>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input data-article-search type="search" placeholder="글 검색" />
+          </label>
+          <div class="archive-control-right">
+            <span class="archive-count" data-article-count aria-live="polite">{visiblePosts.length}개의 글</span>
+            <label class="sort-field"><span class="visually-hidden">글 정렬</span><select data-article-sort><option value="latest">최신순</option><option value="title">제목순</option></select></label>
+          </div>
+        </div>}
+        {visiblePosts.length ? <>
+          <div class="post-list" data-article-list>
+            {visiblePosts.map(item => <a class="post-row" href={postHref(item)} data-article-row data-title={item.data.title} data-date={item.data.date.toISOString()} data-search={[item.data.title,item.data.description,...item.data.tags,categories.find(c=>c.id===item.data.category)?.label].filter(Boolean).join(' ').toLowerCase()}>
+              <div class="post-meta"><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time></div>
+              <div class="post-text"><h2>{item.data.title}</h2>{item.data.description && <p>{item.data.description}</p>}</div>
+            </a>)}
+          </div>
+          <p class="empty" data-articles-no-results hidden>검색 조건에 맞는 글이 없습니다.</p>
+        </> : <p class="empty">이 게시판에 아직 발행된 글이 없습니다.</p>}
       </section>
     </section>}
     {mode === 'books' && <section class="books-archive" data-books>
@@ -103,12 +114,10 @@ const nav = [
           <h1>Books</h1>
           <p class="intro">읽은 책에 대한 생각을 정리하고, 한 권씩 쌓아가는 독서 기록.</p>
         </div>
-        <span class="books-total">{books.length}권의 후기</span>
       </div>
       <section class="books-browser" aria-label="독서 후기 탐색">
         <div class="books-filter-head">
-          <h2>Book Reviews</h2>
-          <label class="books-search">
+          <label class="search-field books-search">
             <span class="visually-hidden">책 제목, 저자, 후기 검색</span>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
             <input data-book-search type="search" placeholder="책 제목, 저자 검색" />
@@ -120,15 +129,15 @@ const nav = [
         </div>
         <div class="books-results"><span data-book-count aria-live="polite">{books.length}개의 후기</span><span>최근 작성순</span></div>
         <div class="books-table-wrap" role="region" aria-label="독서 후기 목록" tabindex="0">
-          <table class="books-table">
+          <table class="books-table" role="table">
             <colgroup><col class="book-title-col"/><col class="book-author-col"/><col class="book-date-col"/><col class="book-genre-col"/></colgroup>
-            <thead><tr><th scope="col">책 제목</th><th scope="col">저자</th><th scope="col">후기 작성 날짜</th><th scope="col">카테고리</th></tr></thead>
+            <thead><tr role="row"><th scope="col" role="columnheader">책 제목</th><th scope="col" role="columnheader">저자</th><th scope="col" role="columnheader">후기 작성 날짜</th><th scope="col" role="columnheader">카테고리</th></tr></thead>
             <tbody>
-              {books.map(book => <tr data-book-card data-genre={book.data.bookGenre} data-search={[book.data.title,book.data.bookTitle,book.data.bookAuthor,book.data.description,...book.data.tags].filter(Boolean).join(' ').toLowerCase()}>
-                <td><a class="book-title-link" href={postHref(book)}>{book.data.bookTitle || book.data.title}</a></td>
-                <td>{book.data.bookAuthor || '—'}</td>
-                <td><time datetime={book.data.date.toISOString()}>{date(book.data.date)}</time></td>
-                <td><span class="book-genre">{bookGenre(book)}</span></td>
+              {books.map(book => <tr role="row" data-book-card data-genre={book.data.bookGenre} data-search={[book.data.title,book.data.bookTitle,book.data.bookAuthor,book.data.description,...book.data.tags].filter(Boolean).join(' ').toLowerCase()}>
+                <td role="cell" class="book-title-cell"><a class="book-title-link" href={postHref(book)}>{book.data.bookTitle || book.data.title}</a></td>
+                <td role="cell" class="book-info-cell"><span class="mobile-cell-label" aria-hidden="true">저자</span>{book.data.bookAuthor || '—'}</td>
+                <td role="cell" class="book-info-cell"><span class="mobile-cell-label" aria-hidden="true">후기 작성 날짜</span><time datetime={book.data.date.toISOString()}>{date(book.data.date)}</time></td>
+                <td role="cell" class="book-info-cell"><span class="mobile-cell-label" aria-hidden="true">카테고리</span><span class="book-genre">{bookGenre(book)}</span></td>
               </tr>)}
               {books.length === 0 && <tr><td class="books-empty-cell" colspan="4">아직 공개된 독서 후기가 없습니다.</td></tr>}
               <tr data-books-no-results hidden><td class="books-empty-cell" colspan="4">검색 조건에 맞는 독서 후기가 없습니다.</td></tr>
@@ -138,15 +147,18 @@ const nav = [
       </section>
     </section>}
     {mode === 'post' && <article class="article">
-      <a class="back" href={categoryHref(post.data.category)}>← {postCategory?.label || 'Articles'}</a>
+      <a class="back" href={post.data.kind === 'review' ? href('books') : href('articles')}>← {post.data.kind === 'review' ? 'Books' : 'Articles'}</a>
       <header class="article-heading">
         <h1>{post.data.title}</h1>
         {post.data.kind === 'review' && <div class="book-detail">
           {coverFor(post) && <img src={coverFor(post)} alt={(post.data.bookTitle || post.data.title) + ' 표지'} />}
           <div><p class="post-category">{bookGenre(post)}</p><p class="book-meta">{post.data.bookTitle}{post.data.bookAuthor && ' · ' + post.data.bookAuthor}</p></div>
         </div>}
-        <time datetime={post.data.date.toISOString()}>{date(post.data.date)}</time>
-        {post.data.tags.length > 0 && <div class="tags">{post.data.tags.map(tag=><span>{tag}</span>)}</div>}
+        <div class="article-meta">
+          {post.data.kind !== 'review' && <a class="post-category" href={categoryHref(post.data.category)}>{postCategory?.label}</a>}
+          <time datetime={post.data.date.toISOString()}>{date(post.data.date)}</time>
+        </div>
+        {post.data.tags.length > 0 && <div class="tags">{post.data.tags.map(tag => <span>#{tag}</span>)}</div>}
       </header>
       <div class="prose"><slot/></div>
       {post.data.kind === 'review' && <section class="reading-notes" aria-label="날짜별 독서 기록">
@@ -176,8 +188,39 @@ const nav = [
       </div>
     </section>}
   </main>
-  <footer class="shell footer"><span>Kevin’s Notes</span><a href={href('about')}>About</a></footer>
+  <footer class="site-footer"><div class="shell footer"><a class="footer-wordmark" href={href()}>Kevin’s Notes.</a><span>Product · Technology · Business</span><a href={href('about')}>About</a></div></footer>
   <script>
+    const articles = document.querySelector<HTMLElement>('[data-articles]');
+    if (articles) {
+      const tabs = articles.querySelector<HTMLElement>('.article-tabs');
+      const selected = tabs?.querySelector<HTMLElement>('.article-tab.selected');
+      if (tabs && selected && selected.getBoundingClientRect().right > tabs.getBoundingClientRect().right) {
+        tabs.scrollLeft += selected.getBoundingClientRect().left - tabs.getBoundingClientRect().left - 12;
+      }
+      const list = articles.querySelector<HTMLElement>('[data-article-list]');
+      const rows = [...articles.querySelectorAll<HTMLElement>('[data-article-row]')];
+      const search = articles.querySelector<HTMLInputElement>('[data-article-search]');
+      const sort = articles.querySelector<HTMLSelectElement>('[data-article-sort]');
+      const count = articles.querySelector<HTMLElement>('[data-article-count]');
+      const empty = articles.querySelector<HTMLElement>('[data-articles-no-results]');
+      function updateArticles() {
+        const query = search?.value.trim().toLowerCase() || '';
+        const sorted = [...rows].sort((a,b) => sort?.value === 'title'
+          ? (a.dataset.title || '').localeCompare(b.dataset.title || '', 'ko')
+          : (b.dataset.date || '').localeCompare(a.dataset.date || ''));
+        let shown = 0;
+        for (const row of sorted) {
+          const match = !query || (row.dataset.search || '').includes(query);
+          row.hidden = !match;
+          if (match) shown++;
+          list?.append(row);
+        }
+        if (count) count.textContent = shown + '개의 글';
+        if (empty) empty.hidden = shown !== 0;
+      }
+      search?.addEventListener('input', updateArticles);
+      sort?.addEventListener('change', updateArticles);
+    }
     const archive = document.querySelector<HTMLElement>('[data-books]');
     if (archive) {
       const cards = [...archive.querySelectorAll<HTMLElement>('[data-book-card]')];
@@ -205,155 +248,215 @@ const nav = [
 </body>
 </html>
 <style is:global>
-  :root { color-scheme: light; --bg:#f9f8f4; --ink:#252822; --muted:#6a7065; --line:#dadcd4; --accent:#3f654b; --panel:#fdfcf9; font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',sans-serif; background:var(--bg); color:var(--ink); font-synthesis:none; -webkit-font-smoothing:antialiased; }
+  :root {
+    color-scheme:light;
+    --brand:#173A2C;
+    --accent:#286747;
+    --bg:#FBFAF7;
+    --ink:#222A25;
+    --muted:#58665C;
+    --line:#DCE3DA;
+    --tint:#E6EEE5;
+    --panel:#FFFEFB;
+    --serif:Georgia,'Times New Roman',serif;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    font-synthesis:none;
+    -webkit-font-smoothing:antialiased;
+    background:var(--bg);
+    color:var(--ink);
+  }
   * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; display:flex; flex-direction:column; }
   a { color:inherit; text-decoration:none; }
-  a:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:2px; }
-  .shell { width:min(100% - 64px, 1060px); margin-inline:auto; }
-  .site-header { border-bottom:1px solid var(--line); }
-  .header-inner { min-height:82px; display:flex; align-items:center; justify-content:space-between; gap:32px; }
-  .wordmark { font-size:25px; font-family:Georgia,'Times New Roman',serif; font-weight:700; letter-spacing:-1.2px; white-space:nowrap; }
-  .wordmark-dot { color:var(--accent); }
-  nav { display:flex; gap:32px; align-items:center; }
-  nav a { padding:29px 0 27px; color:var(--muted); font-size:14px; font-weight:600; border-bottom:2px solid transparent; }
-  nav a.active { color:var(--ink); border-color:var(--accent); } nav a:hover { color:var(--accent); }
+  button,input,select { font:inherit; }
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+  .shell { width:min(100% - 80px,1060px); margin-inline:auto; }
+  .site-header { background:var(--brand); color:#fff; }
+  .header-inner { min-height:88px; display:flex; align-items:center; justify-content:space-between; gap:32px; }
+  .wordmark { font-family:var(--serif); font-weight:700; font-size:27px; letter-spacing:-.055em; white-space:nowrap; }
+  .wordmark-dot { color:#B8CEAE; }
+  .site-header a:focus-visible { outline-color:#D1E0CB; }
+  .site-header nav { display:flex; align-items:center; gap:30px; }
+  .site-header nav a { position:relative; padding:33px 0; color:#FFFFFFC4; font-size:14px; font-weight:520; line-height:22px; white-space:nowrap; }
+  .site-header nav a.active { color:#fff; font-weight:650; }
+  .site-header nav a.active::after { content:''; position:absolute; background:#D1E0CB; height:2px; left:0; right:0; bottom:20px; }
+  .site-header nav a:hover { color:white; }
   main.shell { flex:1; }
-  .hero { padding:clamp(68px,11vw,126px) 0 74px; border-bottom:1px solid var(--line); }
-  .eyebrow { color:var(--accent); font-size:12px; font-weight:750; letter-spacing:1.45px; margin:0 0 19px; }
-  h1 { font-size:clamp(40px,6vw,64px); line-height:1.16; letter-spacing:-.065em; margin:0 0 20px; font-weight:720; }
-  .hero h1 { max-width:760px; font-size:clamp(44px,7.3vw,80px); }
-  .intro,.page-heading>p:last-child { font-size:17px; color:var(--muted); line-height:1.8; margin:0 0 28px; }
-  .primary-link { display:inline-flex; align-items:center; gap:18px; padding:12px 18px; color:white; background:var(--accent); border-radius:5px; font-size:14px; font-weight:650; transition:background .15s; }
-  .primary-link:hover { background:#294c34; }
-  .home-section { padding:46px 0; }
-  .section-head { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-bottom:22px; }
-  h2 { margin:0; font-family:Georgia,'Times New Roman',serif; font-size:31px; line-height:1.2; letter-spacing:-.025em; }
-  .section-head>a,.back,.article-end a { color:var(--accent); font-size:13px; font-weight:650; }
-  .section-head>a:hover,.back:hover,.article-end a:hover { text-decoration:underline; }
-  .topic-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-  .topic { display:flex; flex-direction:column; min-height:148px; border:1px solid var(--line); background:var(--panel); padding:22px; border-radius:7px; transition:background .15s,border-color .15s; }
-  .topic:hover { border-color:var(--accent); background:#f2f5ef; }
-  .topic-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
-  .topic h3 { margin:0; font-size:21px; letter-spacing:-.035em; line-height:1.3; }
-  .arrow { color:var(--accent); font-size:20px; }
-  .topic p { color:var(--muted); font-size:14px; line-height:1.6; margin:8px 0 16px; }
-  .topic-count { margin-top:auto; color:var(--accent); font-size:12px; font-weight:650; }
-  .latest-section { padding-top:20px; padding-bottom:75px; }
-  .post-list { border-top:1px solid var(--line); }
-  .post-row { display:flex; justify-content:space-between; align-items:flex-start; gap:22px; padding:26px 0; border-bottom:1px solid var(--line); }
-  .post-row:hover h3 { text-decoration:underline; text-underline-offset:4px; color:var(--accent); }
-  .post-category { color:var(--accent); font-size:12px; font-weight:650; }
-  .post-row h3 { font-size:23px; font-weight:700; letter-spacing:-.035em; margin:7px 0; }
-  .post-row p { color:var(--muted); margin:0; font-size:15px; line-height:1.65; }
-  time { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .archive,.simple-page { padding:70px 0 95px; }
-  .page-heading { padding-bottom:29px; border-bottom:1px solid var(--line); margin-bottom:32px; }
-  .page-heading h1 { margin-bottom:10px; }
-  .page-heading>p:last-child { margin-bottom:0; }
-  .archive-heading { padding-bottom:0; margin-bottom:27px; }
-  .archive-heading h1 { margin-bottom:25px; }
-  .article-tabs { display:flex; flex-wrap:wrap; gap:0 26px; align-items:stretch; }
-  .article-tabs .article-tab { font-size:14px; font-weight:650; padding:12px 0 15px; margin-bottom:-1px; border-bottom:2px solid transparent; white-space:nowrap; }
-  .article-tabs .article-tab.selected { color:var(--ink); border-bottom-color:var(--accent); }
+  h1 { font:600 clamp(38px,4.5vw,48px)/1.17 var(--serif); letter-spacing:-.045em; color:var(--brand); margin:0 0 12px; overflow-wrap:anywhere; }
+  h2 { margin:0; font:600 28px/1.25 var(--serif); color:var(--brand); letter-spacing:-.03em; }
+  .intro { color:var(--muted); font-size:15px; line-height:1.8; margin:0; word-break:keep-all; overflow-wrap:anywhere; }
+  .hero { display:grid; grid-template-columns:1.3fr .7fr; align-items:end; gap:50px; padding:64px 0 45px; border-bottom:1px solid var(--line); }
+  .hero h1 { font-family:inherit; font-size:clamp(34px,4.2vw,48px); line-height:1.3; letter-spacing:-.055em; margin:0; font-weight:710; word-break:keep-all; }
+  .home-columns { display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:52px; padding:36px 0 82px; }
+  .section-head { display:flex; align-items:baseline; justify-content:space-between; gap:15px; margin-bottom:18px; }
+  .recent-section .section-head { border-bottom:1px solid var(--line); padding-bottom:15px; margin:0; }
+  .section-head>a,.back,.article-end a,.reading-link { color:var(--accent); font-size:13px; font-weight:650; }
+  .section-head>a:hover,.back:hover,.article-end a:hover,.reading-link:hover { text-decoration:underline; text-underline-offset:4px; }
+  .home-topics { border-left:1px solid var(--line); padding-left:26px; min-width:0; }
+  .home-topics h2 { font-size:22px; }
+  .home-topics ul { list-style:none; margin:9px 0 0; padding:0; }
+  .home-topics li { border-bottom:1px solid var(--line); }
+  .home-topics li a,.reading-link { display:block; padding:12px 0; color:var(--accent); font-size:13px; line-height:1.5; font-weight:560; }
+  .home-topics li a:hover { text-decoration:underline; text-underline-offset:4px; }
+  .home-topics .reading-heading { margin-top:28px; }
+  .reading-link { border-bottom:1px solid var(--line); }
+  .archive,.books-archive,.simple-page { padding:55px 0 86px; }
+  .page-heading { border-bottom:1px solid var(--line); }
+  .page-heading .intro { margin-bottom:25px; }
+  .article-tabs { display:flex; gap:28px; align-items:stretch; overflow-x:auto; scrollbar-width:thin; }
+  .article-tabs .article-tab { color:var(--muted); font-size:13px; font-weight:530; padding:13px 0 14px; border-bottom:2px solid transparent; white-space:nowrap; }
+  .article-tabs .article-tab.selected { color:var(--accent); border-color:var(--accent); font-weight:700; }
   .article-tabs .article-tab:hover { color:var(--accent); }
-  .archive-description { color:var(--muted); font-size:15px; line-height:1.65; margin:0 0 22px; }
-  .archive-count { font-size:13px; color:var(--muted); margin:8px 0 12px; }
-  .empty { color:var(--muted); border-top:1px solid var(--line); padding:32px 0; font-size:15px; }
-  .article { max-width:720px; margin:0 auto; padding:70px 0 100px; }
-  .article-heading { padding:32px 0 28px; border-bottom:1px solid var(--line); }
-  .article-heading h1 { font-size:clamp(42px,6vw,65px); margin-bottom:16px; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; }
-  .tags { display:flex; gap:8px; flex-wrap:wrap; margin-top:17px; }
-  .tags span { background:#e9eee6; color:var(--accent); font-size:12px; border-radius:4px; padding:4px 9px; }
-  .prose { font-size:18px; line-height:1.9; overflow-wrap:anywhere; }
-  .article .prose { padding-top:28px; }
-  .prose p { margin:0 0 1.4em; }
-  .prose h2 { font-family:inherit; font-size:28px; margin:1.8em 0 .7em; }
-  .prose h3 { font-size:22px; margin:1.7em 0 .6em; }
-  .prose a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
-  .prose img { max-width:100%; height:auto; border-radius:5px; }
-  .prose blockquote { margin:1.7em 0; padding:18px 20px; border-left:4px solid var(--accent); background:#eef2ec; color:#415144; font-size:20px; line-height:1.75; }
-  .prose blockquote p:last-child { margin:0; }
-  .prose hr { border:0; border-top:1px solid var(--line); margin:38px 0; }
-  .prose code:not(pre code) { background:#eceee8; padding:2px 5px; border-radius:4px; }
-  .prose pre { background:#27362e; color:#f4f5ed; }
-  .prose thead th { background:#efeee8; font-weight:700; }
-  .prose th,.prose td { vertical-align:top; }
+  .archive-controls { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:19px 0 5px; }
+  .archive-control-right { display:flex; align-items:center; gap:20px; }
+  .archive-count { font-size:12px; color:var(--muted); white-space:nowrap; }
+  .search-field { display:flex; align-items:center; gap:8px; color:var(--muted); border-bottom:1px solid var(--line); padding:8px 0; width:min(270px,45%); }
+  .search-field svg { flex:none; }
+  .search-field input { border:0; background:transparent; color:var(--ink); width:100%; min-width:0; padding:0; font-size:13px; line-height:1.8; }
+  .search-field input:focus { outline:none; }
+  .search-field:focus-within { border-bottom-color:var(--accent); }
+  .sort-field select { border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--muted); font-size:13px; padding:7px 2px; cursor:pointer; }
+  .post-list { margin:0; }
+  [data-article-list] { border-top:1px solid var(--line); margin-top:10px; }
+  .post-row { display:grid; grid-template-columns:180px minmax(0,1fr); gap:30px; padding:27px 0 28px; border-bottom:1px solid var(--line); }
+  .post-row:last-child { border-bottom:none; }
+  .post-meta { display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding-top:5px; }
+  .post-category { color:var(--accent); font-size:12px; font-weight:670; }
+  time { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .post-row h2,.post-row h3 { color:var(--ink); font-family:inherit; font-size:24px; line-height:1.38; margin:0; font-weight:690; letter-spacing:-.035em; word-break:keep-all; overflow-wrap:anywhere; }
+  .post-row p { color:var(--muted); margin:9px 0 0; font-size:15px; line-height:1.8; max-width:700px; word-break:keep-all; overflow-wrap:anywhere; }
+  .post-row:hover h2,.post-row:hover h3 { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+  .home-post-list .post-row { grid-template-columns:1fr; gap:7px; padding:22px 0; }
+  .home-post-list .post-meta { flex-direction:row; flex-wrap:wrap; align-items:baseline; gap:13px; padding-top:0; }
+  .home-post-list .post-row h3 { font-size:23px; }
+  .empty { color:var(--muted); font-size:14px; padding:32px 0; border-top:1px solid var(--line); margin:18px 0 0; }
   .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   [hidden] { display:none !important; }
-  .books-archive { padding:72px 0 100px; }
-  .books-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; border-bottom:1px solid var(--line); padding-bottom:28px; margin-bottom:38px; }
-  .books-intro h1 { font-family:Georgia,'Times New Roman',serif; letter-spacing:-.045em; font-size:clamp(52px,8vw,88px); }
-  .books-intro .intro { margin:0; }
-  .books-total { font-size:14px; color:var(--muted); white-space:nowrap; padding-bottom:5px; }
-  .books-filter-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px; }
-  .books-search { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); padding:8px 12px; color:var(--muted); width:min(280px,100%); }
-  .books-search input { border:0; min-width:0; width:100%; background:transparent; font:inherit; color:var(--ink); outline:0; font-size:13px; }
-  .books-search:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
-  .genre-filters { display:flex; flex-wrap:wrap; gap:8px; padding-bottom:23px; border-bottom:1px solid var(--line); }
-  .genre-filters button { border:1px solid var(--line); color:var(--muted); background:var(--panel); font:inherit; font-size:13px; padding:9px 12px; border-radius:5px; cursor:pointer; }
-  .genre-filters button span { font-size:11px; margin-left:5px; }
-  .genre-filters button[aria-pressed='true'] { background:var(--accent); color:white; border-color:var(--accent); }
-  .genre-filters button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-  .books-results { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); padding:18px 0; }
-  .books-table-wrap { overflow-x:auto; border-top:1px solid var(--line); }
-  .books-table-wrap:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+
+  /* Books: preserve the four-column archive and independent reading categories. */
+  .books-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; border-bottom:1px solid var(--line); padding-bottom:25px; margin-bottom:23px; }
+  .books-filter-head { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:15px; }
+  .genre-filters { display:flex; flex-wrap:wrap; align-items:stretch; gap:0 20px; border-bottom:1px solid var(--line); }
+  .genre-filters button { border:0; border-bottom:2px solid transparent; background:none; cursor:pointer; color:var(--muted); font-size:12px; padding:12px 0 10px; text-align:left; white-space:nowrap; }
+  .genre-filters button span { font-size:11px; margin-left:4px; }
+  .genre-filters button[aria-pressed='true'] { color:var(--accent); font-weight:700; border-bottom-color:var(--accent); }
+  .genre-filters button:hover { color:var(--accent); }
+  .books-results { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); padding:16px 0; }
+  .books-table-wrap { overflow-x:auto; }
   .books-table { border-collapse:collapse; width:100%; table-layout:fixed; min-width:630px; text-align:left; }
-  .book-title-col { width:39%; }
-  .book-author-col { width:22%; }
-  .book-date-col { width:18%; }
-  .book-genre-col { width:21%; }
-  .books-table thead th { font-size:12px; font-weight:650; color:var(--muted); border-bottom:1px solid var(--line); padding:14px 15px 14px 0; }
-  .books-table tbody td { font-size:15px; line-height:1.65; padding:22px 15px 22px 0; border-bottom:1px solid var(--line); vertical-align:middle; overflow-wrap:anywhere; }
-  .books-table tbody tr:not([data-books-no-results]):hover { background:#f2f3ed; }
-  .books-table .book-title-link { display:inline-block; font-size:20px; font-weight:700; letter-spacing:-.035em; line-height:1.45; }
-  .book-title-link:hover { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
-  .books-table time { font-size:14px; }
-  .book-genre { color:var(--accent); font-size:13px; font-weight:650; }
-  .books-table .books-empty-cell { color:var(--muted); font-size:14px; padding:36px 0; text-align:center; }
-  .book-detail { display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+  .book-title-col { width:40%; }.book-author-col { width:21%; }.book-date-col { width:19%; }.book-genre-col { width:20%; }
+  .books-table thead th { font-size:12px; font-weight:650; color:var(--muted); background:var(--tint); padding:13px 14px; border-bottom:1px solid var(--line); }
+  .books-table tbody td { font-size:14px; line-height:1.7; padding:20px 14px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+  .books-table tbody tr[data-book-card]:hover { background:var(--panel); }
+  .books-table .book-title-link { display:inline-block; font-size:18px; font-weight:680; color:var(--accent); letter-spacing:-.025em; line-height:1.45; }
+  .book-title-link:hover { text-decoration:underline; text-underline-offset:4px; }
+  .books-table time { font-size:13px; }
+  .mobile-cell-label { display:none; }
+  .book-genre { color:var(--ink); font-size:13px; }
+  .books-table .books-empty-cell { color:var(--muted); font-size:14px; padding:32px 12px; text-align:center; }
+
+  /* Long-form pages: a comfortable text measure and minimal decoration. */
+  .article { max-width:720px; margin:0 auto; padding:50px 0 90px; }
+  .back { display:inline-block; }
+  .article-heading { padding:28px 0 26px; border-bottom:1px solid var(--line); }
+  .article-heading h1 { font-family:inherit; font-weight:700; font-size:clamp(32px,4.9vw,46px); margin-bottom:18px; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; line-height:1.25; letter-spacing:-.045em; }
+  .article-meta { display:flex; align-items:baseline; flex-wrap:wrap; gap:13px; }
+  .article-meta .post-category:hover { text-decoration:underline; text-underline-offset:3px; }
+  .tags { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:12px; }
+  .tags span { color:var(--muted); font-size:12px; }
+  .prose { font-size:18px; line-height:1.9; overflow-wrap:anywhere; word-break:keep-all; }
+  .article>.prose { padding-top:30px; }
+  .prose p { margin:0 0 1.4em; }
+  .prose h2 { font-family:inherit; font-size:27px; font-weight:690; margin:1.8em 0 .65em; color:var(--brand); letter-spacing:-.035em; }
+  .prose h3 { font-size:22px; margin:1.7em 0 .6em; color:var(--ink); letter-spacing:-.025em; }
+  .prose ul,.prose ol { padding-left:1.4em; margin:0 0 1.4em; }
+  .prose li { margin:.35em 0; }
+  .prose a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+  .prose img { max-width:100%; height:auto; }
+  .prose blockquote { margin:1.65em 0; padding:16px 22px; border-left:3px solid var(--accent); background:var(--tint); color:var(--brand); font-size:17px; line-height:1.85; }
+  .prose blockquote p:last-child { margin:0; }
+  .prose hr { border:0; border-top:1px solid var(--line); margin:35px 0; }
+  .prose code { font-size:.86em; }
+  .prose code:not(pre code) { background:var(--tint); padding:2px 4px; border-radius:2px; }
+  .prose pre { background:var(--brand); color:#F7F8F4; padding:18px; overflow:auto; font-size:14px; }
+  .prose table { width:100%; border-collapse:collapse; font-size:15px; margin:1.4em 0; }
+  .prose th,.prose td { border:1px solid var(--line); text-align:left; padding:9px 12px; vertical-align:top; }
+  .prose thead th { background:var(--tint); font-weight:700; }
+  .book-detail { display:flex; align-items:center; gap:15px; margin:0 0 16px; }
   .book-detail img { width:66px; max-height:92px; object-fit:contain; }
   .book-detail p { margin:0 0 5px; }
-  .prose pre { padding:18px; overflow:auto; border-radius:5px; font-size:14px; }
-  .prose code { font-size:.86em; }
-  .prose table { width:100%; border-collapse:collapse; font-size:15px; }
-  .prose th,.prose td { border:1px solid var(--line); text-align:left; padding:9px; }
   .book-meta { color:var(--muted); font-size:15px; line-height:1.6; margin:0 0 12px; }
-  .reading-notes { margin-top:64px; padding-top:28px; border-top:1px solid var(--line); }
-  .reading-timeline { margin:24px 0 0 8px; padding:0 0 0 25px; list-style:none; border-left:1px solid var(--line); }
-  .reading-timeline li { position:relative; margin:0 0 36px; }
-  .reading-timeline li::before { content:''; position:absolute; top:6px; left:-31px; width:10px; height:10px; border:2px solid var(--bg); background:var(--accent); border-radius:50%; }
-  .reading-timeline h3 { margin:8px 0; font-size:22px; }
-  .reading-timeline .prose { padding-top:8px; font-size:16px; }
-  .article-end { border-top:1px solid var(--line); margin-top:52px; padding-top:22px; }
+  .reading-notes { margin-top:52px; padding-top:28px; border-top:1px solid var(--line); }
+  .topic-count { color:var(--muted); font-size:12px; }
+  .reading-timeline { margin:22px 0 0 5px; padding:0 0 0 24px; list-style:none; border-left:1px solid var(--line); }
+  .reading-timeline>li { position:relative; margin:0; padding-bottom:26px; }
+  .reading-timeline>li::before { content:''; position:absolute; top:5px; left:-29px; width:9px; height:9px; border:1px solid var(--bg); border-radius:50%; background:var(--accent); }
+  .reading-timeline>li>h3 { font-size:19px; margin:7px 0 6px; letter-spacing:-.02em; color:var(--ink); }
+  .reading-timeline .prose { padding-top:3px; font-size:15px; }
+  .reading-timeline .prose p:last-child { margin-bottom:0; }
+  .article-end { border-top:1px solid var(--line); margin-top:40px; padding-top:22px; }
   .simple-page { max-width:760px; margin:auto; }
-  .simple-page h1 { margin-bottom:25px; }
-  .about-copy { border-top:1px solid var(--line); padding-top:28px; }
-  .footer { display:flex; justify-content:space-between; gap:20px; padding:25px 0 36px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
-  @media(max-width:680px) {
-    .books-archive { padding:46px 0 65px; }
-    .books-intro { align-items:flex-start; flex-direction:column; gap:12px; margin-bottom:28px; }
-    .books-filter-head { align-items:flex-start; flex-direction:column; gap:12px; }
-    .books-search { width:100%; }
-    .books-table .book-title-link { font-size:17px; }
-    .books-table tbody td { font-size:14px; padding-block:18px; }
-    .prose blockquote { font-size:18px; }
+  .simple-page h1 { margin-bottom:15px; }
+  .about-copy { border-top:1px solid var(--line); padding-top:28px; margin-top:25px; }
+  .site-footer { border-top:1px solid var(--line); }
+  .footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; padding:24px 0; color:var(--muted); font-size:12px; }
+  .footer-wordmark { color:var(--brand); font:700 16px/1.2 var(--serif); letter-spacing:-.03em; }
+  .footer a:hover { color:var(--accent); }
 
-    .shell { width:calc(100% - 36px); }
-    .header-inner { flex-direction:column; gap:0; align-items:flex-start; padding-top:20px; min-height:auto; }
+  @media(max-width:760px) {
+    .shell { width:calc(100% - 44px); }
+    .header-inner { flex-direction:column; gap:0; align-items:flex-start; min-height:0; padding-top:20px; }
     .wordmark { font-size:25px; }
-    nav { gap:18px; width:100%; flex-wrap:wrap; row-gap:0; }
-    nav a { padding:16px 0 14px; }
-    .hero { padding:58px 0 48px; }
-    .hero h1 { font-size:clamp(40px,10vw,58px); }
-    .home-section { padding:35px 0; }
-    .topic-grid { grid-template-columns:1fr; }
-    .topic { min-height:125px; }
-    .archive,.simple-page,.article { padding:46px 0 65px; }
-    .article-tabs { gap:0 16px; }
-    .article-tabs .article-tab { font-size:13px; padding:10px 0 13px; }
-    .post-row { gap:12px; }
-    .post-row h3 { font-size:21px; } time { font-size:12px; }
+    .site-header nav { width:100%; gap:23px; overflow-x:auto; scrollbar-width:thin; }
+    .site-header nav a { font-size:13px; padding:16px 0 21px; }
+    .site-header nav a.active::after { bottom:10px; }
+    h1 { font-size:38px; }
+    .hero { grid-template-columns:1fr; gap:15px; padding:38px 0 32px; }
+    .hero h1 { font-size:clamp(32px,8vw,40px); }
+    .home-columns { grid-template-columns:1fr; gap:32px; padding:28px 0 52px; }
+    .home-topics { border-left:0; padding:23px 0 0; border-top:1px solid var(--line); }
+    .archive,.books-archive,.simple-page { padding:37px 0 62px; }
+    .article-tabs { gap:20px; }
+    .article-tabs .article-tab { padding:12px 0; }
+    .archive-controls { margin:12px 0 4px; gap:12px; }
+    .archive-control-right { gap:9px; }
+    .search-field { width:min(210px,48%); }
+    .post-row { grid-template-columns:1fr; gap:7px; padding:21px 0 23px; }
+    .post-meta { flex-direction:row; flex-wrap:wrap; align-items:baseline; gap:11px; padding-top:0; }
+    .post-row h2,.post-row h3,.home-post-list .post-row h3 { font-size:21px; }
+    .post-row p { font-size:14px; }
+    .books-intro { align-items:flex-start; flex-direction:column; gap:12px; padding-bottom:20px; margin-bottom:20px; }
+    .books-filter-head { align-items:flex-start; flex-direction:column; gap:9px; }
+    .books-search { width:100%; }
+    .genre-filters { gap:0 17px; }
+    .books-table .book-title-link { font-size:16px; }
+    .books-table tbody td { padding:17px 13px; }
+    .article { padding:36px 0 64px; }
+    .article-heading { padding:22px 0; }
+    .article-heading h1 { font-size:clamp(31px,8vw,36px); }
     .prose { font-size:17px; }
+    .prose h2 { font-size:24px; }
+    .prose blockquote { padding:14px 18px; font-size:16px; }
+    .prose table { display:block; overflow-x:auto; }
+    .footer { padding:20px 0; }
+  }
+  @media(max-width:600px) {
+    .books-table { min-width:0; table-layout:auto; display:block; }
+    .books-table colgroup { display:none; }
+    .books-table thead { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    .books-table tbody { display:block; width:100%; }
+    .books-table tbody tr { display:block; padding:14px 0; border-top:1px solid var(--line); }
+    .books-table tbody td { display:block; border:0; padding:4px 0; font-size:13px; }
+    .books-table tbody .book-title-cell { padding:0 0 10px; }
+    .books-table tbody .book-info-cell { display:grid; grid-template-columns:90px minmax(0,1fr); gap:10px; }
+    .mobile-cell-label { display:block; color:var(--muted); font-size:12px; }
+    .books-table .books-empty-cell { padding:20px 0; }
+  }
+  @media(max-width:370px) {
+    .shell { width:calc(100% - 32px); }
+    .site-header nav { gap:20px; }
+    .archive-controls { flex-wrap:wrap; }
+    .search-field { width:min(100%,200px); }
+    .books-search { width:100%; }
   }
 </style>
