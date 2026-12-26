@@ -11,6 +11,11 @@ const posts = defineCollection({
     category: z.enum(categoryIds),
     draft: z.boolean().default(false),
     tags: z.array(z.string()).default([]),
+    kind: z.enum(['article', 'review', 'reading-log']).default('article'),
+    bookTitle: z.string().optional(),
+    bookAuthor: z.string().optional(),
+    parent: z.string().optional(),
+    progress: z.string().optional(),
   }),
 });
 
