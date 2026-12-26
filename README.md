@@ -38,3 +38,22 @@ tags: [Product]
 배포 주소: https://kimkm930529.github.io/hello-blog/
 
 로컬 실행: `npm install`, `npm run dev`.
+
+## Writing Studio
+
+배포 후 `/hello-blog/admin/`에서 글 작성·수정, 게시판 선택, 기존 공개 글 불러오기, 사진 업로드, 책 후기와 날짜별 독서 기록을 관리합니다.
+
+1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens에서 토큰을 생성합니다.
+2. Repository access는 **Only select repositories → hello-blog**, Repository permissions는 **Contents: Read and write**만 지정합니다. 만료일을 설정하세요.
+3. Writing Studio에서 토큰을 입력하여 연결합니다. 토큰은 탭 메모리에만 보관되며 새로고침하면 다시 연결해야 합니다. 토큰을 코드, 채팅, 마크다운 파일에 저장하지 마세요.
+4. 글과 후기를 로컬 초안으로 먼저 저장하고, 공개할 글만 GitHub에 발행합니다. 업로드한 사진은 즉시 공개되므로 개인 정보나 파일의 위치 메타데이터에 주의하세요.
+5. 공개 글의 수정은 현재 파일 SHA를 사용합니다. 외부 변경으로 충돌하면 초안을 백업하고 최신 파일을 다시 불러온 후 수정해야 합니다.
+6. 책 후기 초안을 먼저 만들고 독서 기록을 연결하세요. 후기를 발행한 뒤 각 기록을 선택적으로 발행하면 공개 후기 페이지 하단에 날짜순으로 기록이 붙습니다.
+
+**비공개 초안 및 독서 기록**은 브라우저 로컬 저장소에만 남으며 계정이나 기기 간 동기화되지 않습니다. 관리자 페이지에서 JSON 백업을 내보내고 가져올 수 있습니다. 공개 저장소에는 비밀 정보나 비공개 메모를 커밋하지 마세요. 관리자 페이지 자체는 공개 주소지만 GitHub API는 유효한 쓰기 권한을 요구합니다.
+
+### 콘텐츠 종류
+
+- 일반 글: `kind: article` (생략 가능), 기존 네 게시판 중 하나.
+- 독서 후기: `kind: review`, `category: reading`, `bookTitle`, `bookAuthor`.
+- 날짜별 기록: `kind: reading-log`, `category: reading`, `parent: <후기 파일명에서 .md를 뺀 ID>`, `progress`. 메뉴와 전체 글 목록에는 독립적으로 나타나지 않고 해당 후기 아래에 표시합니다.
