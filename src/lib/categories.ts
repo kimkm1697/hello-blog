@@ -18,7 +18,12 @@ export const categories = [
     "id": "journal",
     "label": "Journal",
     "description": "커리어 회고, 개인적인 생각과 배움"
+  },
+  {
+    "id": "reading",
+    "label": "Reading Notes",
+    "description": "책을 읽고 남긴 후기와 날짜별 독서 기록"
   }
 ] as const;
-export const categoryIds = ['product-platform', 'data-personalization', 'business-building', 'journal'] as const;
+export const categoryIds = ['product-platform', 'data-personalization', 'business-building', 'journal', 'reading'] as const;
 export type CategoryId = typeof categoryIds[number];
