@@ -31,8 +31,8 @@ tags: [Product]
 ## 사이트 구조
 
 - Home: 최근 글 및 카테고리
-- Articles: 전체 및 카테고리별 글 목록
-- Books: 분야별 책 후기, 제목·저자 검색, 표지, 연결된 공개 독서 기록
+- Articles: 일반 글 전체 및 카테고리별 상단 탭 (Books 제외)
+- Books: 책 제목·저자·후기 작성 날짜·카테고리 목록, 분야별 필터, 제목·저자 검색, 연결된 공개 독서 기록
 - Projects: 프로젝트 소개
 - About: 블로그 소개
 
@@ -59,4 +59,4 @@ tags: [Product]
 - 독서 후기: `kind: review`, `category: reading`, `bookTitle`, `bookAuthor`, `bookGenre` (분야, 생략 시 Other), `bookCover` (선택, 업로드한 이미지 경로).
 - 날짜별 기록: `kind: reading-log`, `category: reading`, `parent: <후기 파일명에서 .md를 뺀 ID>`, `progress`. 메뉴와 전체 글 목록에는 독립적으로 나타나지 않고 해당 후기 아래에 표시합니다.
 
-Books는 `/hello-blog/books/`에서 탐색할 수 있습니다. 책 후기 편집기의 분야 선택 및 표지 업로드를 이용하세요. 표지를 추가하지 않으면 책 모양의 기본 썸네일을 표시합니다. 독서 기록은 연결된 후기 아래에만 나타납니다.
+Books는 `/hello-blog/books/`에서 탐색할 수 있습니다. 책 후기 편집기의 분야 선택 및 표지 업로드를 이용하세요. 표지는 선택 항목이며 등록하면 후기 상세 페이지에 표시됩니다. 독서 기록은 연결된 후기 아래에만 나타납니다.
