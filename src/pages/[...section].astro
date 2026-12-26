@@ -7,9 +7,10 @@ export async function getStaticPaths() {
   const posts = await getCollection('posts', ({ data }) => !data.draft);
   return [
     { params: { section: 'articles' }, props: { page: 'articles' } },
+    { params: { section: 'books' }, props: { page: 'books' } },
     ...categories.map(category => ({
       params: { section: 'articles/' + category.id },
-      props: { page: 'category', category: category.id },
+      props: { page: category.id === 'reading' ? 'books' : 'category', category: category.id },
     })),
     { params: { section: 'projects' }, props: { page: 'projects' } },
     { params: { section: 'about' }, props: { page: 'about' } },
