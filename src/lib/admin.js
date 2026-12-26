@@ -1,7 +1,7 @@
 import { parse, stringify } from 'yaml';
 import { categories, bookGenres } from './categories';
 const $ = id => document.getElementById(id);
-const repo = '/repos/kimkm930529/hello-blog';
+const repo = '/repos/kimkm1697/hello-blog';
 const folder = 'src/content/posts';
 const branch = 'main';
 const base = $('studio').dataset.base;
@@ -189,7 +189,7 @@ async function connect() {
   token=candidate;candidate='';lock(true);
   try {
     const [user,repository]=await Promise.all([api('/user'),api(repo)]);
-    if(user.login.toLowerCase()!=='kimkm930529'||repository.full_name.toLowerCase()!=='kimkm930529/hello-blog')throw new Error('블로그 소유자 계정의 토큰을 사용하세요.');
+    if(user.login.toLowerCase()!=='kimkm1697'||repository.full_name.toLowerCase()!=='kimkm1697/hello-blog')throw new Error('블로그 소유자 계정의 토큰을 사용하세요.');
     if(repository.permissions?.push===false)throw new Error('저장소에 쓰기 권한이 없는 계정입니다.');
     $('auth-panel').hidden=true;const errors=await refresh();if(!errors)notice('GitHub에 연결되었습니다. 토큰은 이 탭의 메모리에만 있습니다.');
   }catch(e){token='';remote=[];renderDocuments();notice(e.message||'GitHub 연결 실패',true);}
