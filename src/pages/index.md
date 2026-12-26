@@ -1,6 +1,5 @@
 ---
 layout: ../layouts/BlogLayout.astro
-title: Hello Blog
+title: Home
+page: home
 ---
-
-깃허브 블로그 시작
