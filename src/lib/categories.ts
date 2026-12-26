@@ -21,9 +21,22 @@ export const categories = [
   },
   {
     "id": "reading",
-    "label": "Reading Notes",
+    "label": "Books",
     "description": "책을 읽고 남긴 후기와 날짜별 독서 기록"
   }
 ] as const;
 export const categoryIds = ['product-platform', 'data-personalization', 'business-building', 'journal', 'reading'] as const;
 export type CategoryId = typeof categoryIds[number];
+
+// Book topics are independent of the article boards.
+export const bookGenres = [
+  { id: 'product-technology', label: 'Product & Technology' },
+  { id: 'business-economics', label: 'Business & Economics' },
+  { id: 'history-society', label: 'History & Society' },
+  { id: 'science', label: 'Science' },
+  { id: 'people-biography', label: 'People & Biography' },
+  { id: 'fiction-essays', label: 'Fiction & Essays' },
+  { id: 'career-growth', label: 'Career & Growth' },
+  { id: 'other', label: 'Other' },
+] as const;
+export const bookGenreIds = ['product-technology', 'business-economics', 'history-society', 'science', 'people-biography', 'fiction-essays', 'career-growth', 'other'] as const;
