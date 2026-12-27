@@ -1,6 +1,11 @@
 ---
 import { categories, bookGenres } from '../../lib/categories';
+import { readdirSync } from 'node:fs';
+import { colors, localImage } from '../../lib/format';
+import '../../styles/cards.css';
+import '../../styles/studio.css';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const images = readdirSync('public/images').map(file => base + '/images/' + file).filter(localImage);
 ---
 <!doctype html>
 <html lang="ko">
@@ -82,16 +87,61 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         <p id="reading-note" class="small" hidden>책 후기를 먼저 로컬 초안으로 저장한 뒤 독서 기록을 연결할 수 있습니다. 후기와 기록은 각각 공개할 수 있습니다.</p>
         <label for="description">한 줄 요약</label><input id="description" maxlength="300" placeholder="글 목록에 표시할 요약" />
         <label for="tags">태그 (쉼표 구분)</label><input id="tags" placeholder="Product, Data" maxlength="300" />
-        <div class="field-title"><label for="body">본문</label><span class="small">Markdown</span></div>
-        <div class="toolbar" aria-label="편집 도구">
-          <button type="button" data-insert="## ">소제목</button>
-          <button type="button" data-insert="**강조**">굵게</button>
-          <button type="button" data-insert="&gt; ">인용</button>
-          <button type="button" data-insert="- ">목록</button>
-          <label id="upload-label" for="image" class="upload-btn">사진 업로드</label>
-          <input class="sr-only" id="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled />
+        <section id="thumbnail-fields">
+          <div class="field-title"><strong>대표 이미지</strong><span class="small">목록 · 본문 · LinkedIn</span></div>
+          <div class="thumbnail-controls">
+            <input class="sr-only" id="thumbnail-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" />
+            <label class="upload-btn cover-upload" for="thumbnail-file">이미지 선택</label>
+            <button type="button" id="thumbnail-upload" hidden>대표 이미지 업로드</button>
+            <button type="button" id="thumbnail-clear" class="text-button" hidden>선택 해제</button>
+          </div>
+          <p class="small" id="thumbnail-info"></p>
+          <p class="small">중앙을 기준으로 1,200 × 630으로 맞춥니다. 업로드하면 사진은 즉시 공개됩니다.</p>
+          <div id="alt-field" hidden><label for="thumbnail-alt">이미지 설명</label><input id="thumbnail-alt" maxlength="160" placeholder="이미지에 담긴 내용을 설명해 주세요" /></div>
+          <details id="preview-box">
+            <summary>LinkedIn 공유 미리보기</summary>
+            <div class="social-preview">
+              <img id="thumbnail-preview" alt="" width="1200" height="630" />
+              <div><strong id="preview-title"></strong><span>kimkm1697.github.io</span></div>
+            </div>
+            <p class="small">예상 화면입니다. 실제 배치와 요약 표시 여부는 LinkedIn에서 달라질 수 있습니다.</p>
+            <p class="small">공유 요약 · <span id="preview-summary"></span></p>
+          </details>
+        </section>
+        <div class="field-title"><strong>본문</strong><button type="button" class="text-button" id="mode-toggle">Markdown 원문</button></div>
+        <div id="writing-area">
+          <div class="toolbar" role="group" aria-label="편집 도구">
+            <select id="block-style" aria-label="제목 스타일">
+              <option value="0">본문</option>{[1,2,3].map(n => <option value={n}>제목 {n} · H{n}</option>)}
+            </select>
+            <button type="button" data-tool="strong" aria-label="굵게" title="굵게 (⌘/Ctrl+B)"><b>B</b></button>
+            <button type="button" data-tool="em" aria-label="기울임" title="기울임"><i>I</i></button>
+            <button type="button" data-tool="underline" aria-label="밑줄" title="밑줄 (⌘/Ctrl+U)"><u>U</u></button>
+            <select id="font-color" aria-label="글자색"><option value="">글자색</option>
+              {Object.entries(colors).map(([value,label]) => <option value={value} class={'ink-'+value}>{label}</option>)}
+            </select>
+            <button type="button" data-tool="blockquote">인용</button>
+            <button type="button" data-tool="bullet_list">• 목록</button>
+            <button type="button" data-tool="ordered_list">1. 목록</button>
+            <button type="button" data-tool="link">링크</button>
+            <button type="button" data-tool="card">링크 카드</button>
+            <button type="button" data-tool="table">표 삽입</button>
+            <input class="sr-only" id="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled />
+            <label id="upload-label" for="image" class="upload-btn">사진 업로드</label>
+            <button type="button" data-tool="undo" title="실행 취소" aria-label="실행 취소">↶</button>
+            <button type="button" data-tool="redo" title="다시 실행" aria-label="다시 실행">↷</button>
+            <div id="table-tools" hidden>
+              <button type="button" data-tool="rowAdd">행 추가</button>
+              <button type="button" data-tool="colAdd">열 추가</button>
+              <button type="button" data-tool="rowDel">행 삭제</button>
+              <button type="button" data-tool="colDel">열 삭제</button>
+              <button type="button" data-tool="tableDel">표 삭제</button>
+              <button type="button" data-tool="afterTable">표 아래로 ↓</button>
+            </div>
+          </div>
+          <div id="rich-body"></div>
         </div>
-        <textarea id="body" rows="16" spellcheck="true" placeholder="오늘 생각하고 배운 것을 기록하세요."></textarea>
+        <textarea id="body" rows="16" aria-label="Markdown 원문" hidden></textarea>
         <p class="small">사진 업로드는 GitHub 연결 후 가능합니다. 업로드한 이미지는 글 발행 전에도 공개 저장소에 보관됩니다.</p>
         <div class="actions">
           <button type="button" class="secondary" id="local-save">로컬 초안 저장</button>
@@ -103,6 +153,27 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     </section>
   </div>
 </main>
+<dialog id="link-dialog" aria-labelledby="dialog-heading">
+  <form id="link-form">
+    <h2 id="dialog-heading">링크 카드</h2>
+    <label for="link-url">웹 주소</label><input type="url" id="link-url" required placeholder="https://" />
+    <label for="link-label">제목</label><input id="link-label" maxlength="180" placeholder="비워 두면 도메인이 표시됩니다" />
+    <div id="card-options">
+      <label for="link-summary">한 줄 설명</label><input id="link-summary" maxlength="250" />
+      <label for="link-image">오른쪽 이미지</label>
+      <select id="link-image"><option value="">이미지 없이 표시</option>{images.map(path => <option value={path}>{path.split('/').pop()}</option>)}</select>
+      <input class="sr-only" id="card-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled />
+      <label for="card-file" class="text-button upload-btn" id="card-upload-label">새 사진 업로드 · 즉시 공개</label>
+      <img id="card-preview" alt="" hidden />
+    </div>
+    <p class="small" role="alert" id="dialog-error"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="link-cancel">취소</button>
+      <button type="submit">적용</button>
+      <button type="button" id="unlink" class="text-button danger" hidden>링크 해제</button>
+    </div>
+  </form>
+</dialog>
 <script>
   import '../../lib/admin';
 </script>

@@ -1,0 +1,50 @@
+@import 'prosemirror-view/style/prosemirror.css';
+@import 'prosemirror-tables/style/tables.css';
+
+#editor-form {grid-template-columns:minmax(0,1fr)}
+#thumbnail-fields {border-block:1px solid var(--line); margin:12px 0; padding:18px 0}
+#thumbnail-fields strong,.field-title strong {font-size:14px}
+.thumbnail-controls {display:flex; gap:12px; margin:14px 0 8px; align-items:center; flex-wrap:wrap}
+#thumbnail-info {color:var(--green); font-weight:600}
+#preview-box {margin-top:12px}
+#preview-box summary {font-weight:650; color:var(--green); font-size:14px; cursor:pointer}
+.social-preview {border:1px solid var(--line); border-radius:8px; margin:14px 0 7px; width:min(100%,480px); overflow:hidden}
+.social-preview img {width:100%; height:auto; display:block}
+.social-preview div {padding:12px 16px; background:#edf3f8; overflow-wrap:anywhere}
+.social-preview span {display:block; color:#505e6a; margin-top:5px; font-size:12px}
+#writing-area {background:white; border:1px solid #ccd0c7; border-radius:6px}
+#writing-area:focus-within {border-color:var(--green)}
+#writing-area .toolbar {position:sticky; top:0; background:var(--paper); z-index:2; padding:10px; border-radius:6px 6px 0 0; border-bottom:1px solid var(--line); gap:5px}
+#writing-area .toolbar select {width:auto; font-size:13px; min-height:33px; padding:4px}
+#writing-area .toolbar button[aria-pressed=true] {color:white; background:var(--green)}
+#writing-area .toolbar button {min-width:33px; padding-inline:7px}
+#writing-area .toolbar :is(b,u,i) {font: 16px Georgia,serif}
+#writing-area .toolbar b {font-weight:800}
+#writing-area .toolbar i {font-style:italic}
+#table-tools {width:100%; display:flex; flex-wrap:wrap; gap:5px}
+#rich-body .ProseMirror {padding:16px 22px 50px; min-height:370px; font-size:17px; line-height:1.85; outline:none; overflow-wrap:anywhere; scroll-margin:170px 0 70px}
+.ProseMirror p {margin:.5em 0 1em}
+.ProseMirror :is(h1,h2,h3) {line-height:1.35; margin:1.1em 0 .5em; color:#173a2c; letter-spacing:-.03em}
+.ProseMirror h1 {font-size:1.85em}
+.ProseMirror h2 {font-size:1.55em}
+.ProseMirror h3 {font-size:1.28em}
+.ProseMirror blockquote {border-left:3px solid var(--green); padding:6px 18px; background:#e6eee5; margin:1em 0}
+.ProseMirror pre {padding:14px; background:#173a2c; color:#fff}
+.ProseMirror img {max-width:100%}
+.ProseMirror .link-card {cursor:pointer}
+.ProseMirror table {border-collapse:collapse; width:100%; margin:1em 0}
+.ProseMirror :is(th,td) {border:1px solid #c8d2c6; padding:6px 10px; font-size:15px; text-align:left; overflow-wrap:anywhere}
+.ProseMirror th {background:#e6eee5}
+.ProseMirror :is(td,th) p {margin:0}
+#link-dialog {width:min(430px,94%); border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:24px; color:var(--ink)}
+#link-dialog::backdrop {background:#09211666}
+#link-dialog h2 {margin:0 0 16px; font-size:21px}
+#link-dialog label {font-size:13px; font-weight:600; display:block; margin:12px 0 6px}
+#card-preview {width:140px; height:78px; object-fit:cover; border-radius:4px; margin-top:6px}
+#dialog-error {color:#963c25}
+@media(max-width:600px) {
+  #rich-body .ProseMirror {padding:10px 12px 30px; font-size:16px}
+  #writing-area .toolbar {padding:7px; gap:4px}
+  #writing-area .toolbar :is(button,.upload-btn) {padding:6px 8px}
+  .editor .editor-head>div {min-width:0}
+}

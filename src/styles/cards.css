@@ -1,0 +1,22 @@
+.ink-green {color:#18704a}
+.ink-blue {color:#215ea6}
+.ink-rust {color:#ad442d}
+.ink-plum {color:#804698}
+.prose a.link-card, .ProseMirror .link-card {
+  display:flex; align-items:stretch; justify-content:space-between;
+  margin:1.5em 0; background:var(--panel, #fffefa); color:var(--ink);
+  text-decoration:none; border-radius:9px; overflow:hidden; border:1px solid var(--line);
+  line-height:1.5; text-align:left; transition:border-color .18s;
+}
+.prose a.link-card:hover {border-color:var(--accent)}
+.link-card .card-copy {display:grid; min-width:0; align-content:center; gap:4px; padding:17px 20px}
+.card-title, .card-summary, .card-domain {overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2}
+.card-title {font-size:16px; font-weight:680}
+.card-summary {font-size:14px; color:var(--muted)}
+.card-domain {font-size:12px; margin-top:6px; color:var(--accent, #286747); -webkit-line-clamp:1}
+.prose a.link-card img, .ProseMirror .link-card img {width:30%; min-width:30%; object-fit:cover; align-self:stretch; height:auto; margin:0}
+@media (max-width:600px) {
+  .link-card .card-copy {padding:13px 14px}
+  .card-title {font-size:15px}
+  .card-summary {font-size:13px}
+}

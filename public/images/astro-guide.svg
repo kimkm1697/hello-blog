@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#141637"/><stop offset="1" stop-color="#493485"/></linearGradient>
+    <linearGradient id="sun" x2=".7" y2="1"><stop stop-color="#ffda8c"/><stop offset=".6" stop-color="#ff805b"/><stop offset="1" stop-color="#cb4c83"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h400v240H0z"/>
+  <g transform="rotate(-24 200 120)">
+    <ellipse cx="200" cy="120" rx="155" ry="37" stroke="#e9defd" stroke-width="2"/>
+    <circle cx="200" cy="120" r="72" fill="url(#sun)"/>
+    <path d="M45 120a155 37 0 0 0 310 0" stroke="#fff2e2" stroke-width="3"/>
+    <circle cx="307" cy="147" r="7" fill="#fff2e2"/>
+  </g>
+  <path fill="#fff1d8" d="m80 55 4 15 15 4-15 4-4 15-4-15-15-4 15-4zm234 83 3 11 11 3-11 3-3 11-3-11-11-3 11-3z"/>
+  <g fill="#ccc0fc"><circle cx="70" cy="128" r="3"/><circle cx="245" cy="209" r="2"/><circle cx="124" cy="41" r="2"/><circle cx="280" cy="48" r="3"/><circle cx="345" cy="114" r="2"/><circle cx="180" cy="200" r="2"/></g>
+</svg>

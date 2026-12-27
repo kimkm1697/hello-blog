@@ -1,6 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
 import { categories, bookGenres } from '../lib/categories';
+import { localImage } from '../lib/format';
+import '../styles/cards.css';
 
 const { page = 'home', category, post, frontmatter, readingLogs = [] } = Astro.props;
 const mode = frontmatter?.page || page;
@@ -16,6 +18,20 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const href = (slug = '') => base + '/' + (slug ? slug.replace(/^\/+|\/+$/g, '') + '/' : '');
 const categoryHref = (id) => id === 'reading' ? href('books') : href('articles/' + id);
 const postHref = (item) => href('posts/' + item.id);
+const thumbnail = item => localImage(item?.data.thumbnail) && item.data.thumbnail.startsWith(base + '/images/') ? item.data.thumbnail : '';
+const relevance = item => {
+  const tags = new Set(post.data.tags.map(tag => tag.toLowerCase()));
+  return Number(item.data.category === post.data.category) * 3 +
+    item.data.tags.filter(tag => tags.has(tag.toLowerCase())).length * 2 +
+    Number(item.data.kind === post.data.kind);
+};
+// allPosts is already newest first. Stable sorting keeps the date as a tiebreaker.
+const related = post ? allPosts.filter(item => item.id !== post.id)
+  .sort((a, b) => relevance(b) - relevance(a)).slice(0, 3) : [];
+const canonical = new URL(post ? postHref(post) : Astro.url.pathname, Astro.site);
+const description = post?.data.description || 'Product, Technology & Business — 프로덕트와 기술, 비즈니스에 대한 기록';
+const socialImage = new URL(thumbnail(post) || base + '/images/hello-blog.jpg', Astro.site);
+const imageAlt = thumbnail(post) ? post.data.thumbnailAlt || post.data.title : 'Kevin’s Notes · 펼친 노트 위의 풍경';
 const books = allPosts.filter(item => item.data.kind === 'review' && item.data.category === 'reading');
 const bookGenre = (item) => bookGenres.find(g => g.id === item?.data.bookGenre)?.label || 'Other';
 const coverFor = (item) => {
@@ -39,7 +55,24 @@ const nav = [
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content={post?.data.description || 'Product, Technology & Business — 프로덕트와 기술, 비즈니스에 대한 기록'} />
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  <meta property="og:site_name" content="Kevin’s Notes" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:type" content={post ? 'article' : 'website'} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={socialImage} />
+  <meta property="og:image:alt" content={imageAlt} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  {post && <meta property="article:published_time" content={post.data.date.toISOString()} />}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={socialImage} />
+  <meta name="twitter:image:alt" content={imageAlt} />
   <meta name="theme-color" content="#173A2C" />
   <title>{mode === 'home' ? title : title + " | Kevin's Notes"}</title>
 </head>
@@ -63,6 +96,7 @@ const nav = [
             {latest.map(item => <a class="post-row" href={postHref(item)}>
               <div class="post-meta"><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time></div>
               <div class="post-text"><h3>{item.data.title}</h3>{item.data.description && <p>{item.data.description}</p>}</div>
+              {thumbnail(item) && <img class="row-image" src={thumbnail(item)} alt="" width="1200" height="630" />}
             </a>)}
           </div> : <p class="empty">아직 발행된 글이 없습니다.</p>}
         </section>
@@ -102,6 +136,7 @@ const nav = [
             {visiblePosts.map(item => <a class="post-row" href={postHref(item)} data-article-row data-title={item.data.title} data-date={item.data.date.toISOString()} data-search={[item.data.title,item.data.description,...item.data.tags,categories.find(c=>c.id===item.data.category)?.label].filter(Boolean).join(' ').toLowerCase()}>
               <div class="post-meta"><span class="post-category">{categories.find(c=>c.id===item.data.category)?.label}</span><time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time></div>
               <div class="post-text"><h2>{item.data.title}</h2>{item.data.description && <p>{item.data.description}</p>}</div>
+              {thumbnail(item) && <img class="row-image" src={thumbnail(item)} alt="" width="1200" height="630" loading="lazy" />}
             </a>)}
           </div>
           <p class="empty" data-articles-no-results hidden>검색 조건에 맞는 글이 없습니다.</p>
@@ -147,7 +182,11 @@ const nav = [
       </section>
     </section>}
     {mode === 'post' && <article class="article">
-      <a class="back" href={post.data.kind === 'review' ? href('books') : href('articles')}>← {post.data.kind === 'review' ? 'Books' : 'Articles'}</a>
+      <div class="article-nav">
+        <a class="back" href={post.data.kind === 'review' ? href('books') : href('articles')}>← {post.data.kind === 'review' ? 'Books' : 'Articles'}</a>
+        <button type="button" data-copy-link aria-live="polite">링크 복사</button>
+        <a class="back" href={'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(canonical.href)} target="_blank" rel="noopener noreferrer">LinkedIn 공유 ↗</a>
+      </div>
       <header class="article-heading">
         <h1>{post.data.title}</h1>
         {post.data.kind === 'review' && <div class="book-detail">
@@ -155,12 +194,14 @@ const nav = [
           <div><p class="post-category">{bookGenre(post)}</p><p class="book-meta">{post.data.bookTitle}{post.data.bookAuthor && ' · ' + post.data.bookAuthor}</p></div>
         </div>}
         <div class="article-meta">
+          <a class="byline" href={href('about')}>Kevin</a>
           {post.data.kind !== 'review' && <a class="post-category" href={categoryHref(post.data.category)}>{postCategory?.label}</a>}
           <time datetime={post.data.date.toISOString()}>{date(post.data.date)}</time>
         </div>
-        {post.data.tags.length > 0 && <div class="tags">{post.data.tags.map(tag => <span>#{tag}</span>)}</div>}
       </header>
+      {thumbnail(post) && <img class="article-image" src={thumbnail(post)} alt={imageAlt} width="1200" height="630" fetchpriority="high" />}
       <div class="prose"><slot/></div>
+      {post.data.tags.length > 0 && <div class="tags">{post.data.tags.map(tag => <span>#{tag}</span>)}</div>}
       {post.data.kind === 'review' && <section class="reading-notes" aria-label="날짜별 독서 기록">
         <div class="section-head"><h2>Reading Log</h2><span class="topic-count">{readingLogs.length}개의 기록</span></div>
         {readingLogs.length ? <ol class="reading-timeline">
@@ -171,6 +212,17 @@ const nav = [
             <div class="prose"><Content /></div>
           </li>)}
         </ol> : <p class="empty">공개된 독서 기록이 아직 없습니다.</p>}
+      </section>}
+      {related.length > 0 && <section class="related" aria-labelledby="related-title">
+        <h2 id="related-title">함께 읽으면 좋은 글</h2>
+        {related.map(item => <a href={postHref(item)} class="recommendation">
+          <div>
+            <div class="article-meta"><span class="post-category">{categories.find(c => c.id === item.data.category)?.label}</span><time datetime={item.data.date.toISOString()}>{date(item.data.date)}</time></div>
+            <h3>{item.data.title}</h3>
+            {item.data.description && <p>{item.data.description}</p>}
+          </div>
+          {thumbnail(item) || coverFor(item) ? <img src={thumbnail(item) || coverFor(item)} alt="" loading="lazy" /> : <span aria-hidden="true">→</span>}
+        </a>)}
       </section>}
       <div class="article-end"><a href={post.data.kind === 'review' ? href('books') : href('articles')}>{post.data.kind === 'review' ? '← 독서 후기 목록으로 돌아가기' : '← 전체 글로 돌아가기'}</a></div>
     </article>}
@@ -190,6 +242,15 @@ const nav = [
   </main>
   <footer class="site-footer"><div class="shell footer"><a class="footer-wordmark" href={href()}>Kevin’s Notes.</a><span>Product · Technology · Business</span><a href={href('about')}>About</a></div></footer>
   <script>
+    const copy = document.querySelector<HTMLButtonElement>('[data-copy-link]');
+    copy?.addEventListener('click', async () => {
+      const url = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        copy.textContent = '복사 완료';
+        setTimeout(() => { copy.textContent = '링크 복사'; }, 2000);
+      } catch { window.prompt('이 주소를 복사하세요.', url); }
+    });
     const articles = document.querySelector<HTMLElement>('[data-articles]');
     if (articles) {
       const tabs = articles.querySelector<HTMLElement>('.article-tabs');
@@ -356,7 +417,25 @@ const nav = [
   .books-table .books-empty-cell { color:var(--muted); font-size:14px; padding:32px 12px; text-align:center; }
 
   /* Long-form pages: a comfortable text measure and minimal decoration. */
-  .article { max-width:720px; margin:0 auto; padding:50px 0 90px; }
+  .article { max-width:744px; margin:0 auto; padding:44px 0 80px; }
+  .article-nav { display:flex; align-items:center; gap:18px; }
+  .article-nav button { padding:5px 0; border:0; background:none; margin-left:auto; cursor:pointer; color:var(--muted); font-size:13px; }
+  .byline { font-weight:650; font-size:14px; }
+  .article-image { display:block; width:100%; height:auto; border-radius:10px; margin-top:26px; }
+  .article-heading:has(+.article-image) { padding-bottom:0; border:0; }
+  .related { margin-top:58px; border-top:1px solid var(--line); padding-top:32px; }
+  .related h2 { font-weight:700; line-height:1.4; font-family:inherit; font-size:22px; }
+  .recommendation { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:24px 0; border-bottom:1px solid var(--line); }
+  .recommendation:last-child { border-bottom:0; padding-bottom:0; }
+  .recommendation img { width:26%; aspect-ratio:1.91; object-fit:cover; border-radius:6px; }
+  .recommendation>span { font-size:24px; color:var(--accent); }
+  .recommendation h3 { margin:8px 0 5px; font-size:19px; line-height:1.45; letter-spacing:-.025em; overflow-wrap:anywhere; }
+  .recommendation:hover h3 { text-decoration:underline; text-underline-offset:4px; }
+  .recommendation p { color:var(--muted); font-size:14px; line-height:1.65; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+  .row-image { width:100%; height:auto; border-radius:7px; align-self:center; }
+  [data-article-list] .post-row:has(.row-image) { grid-template-columns:140px minmax(0,1fr) 21%; }
+  .home-post-list .post-row:has(.row-image) { grid-template-columns:minmax(0,1fr) 26%; column-gap:22px; }
+  .home-post-list .row-image { grid-area:1 / 2 / 3; }
   .back { display:inline-block; }
   .article-heading { padding:28px 0 26px; border-bottom:1px solid var(--line); }
   .article-heading h1 { font-family:inherit; font-weight:700; font-size:clamp(32px,4.9vw,46px); margin-bottom:18px; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; line-height:1.25; letter-spacing:-.045em; }
@@ -364,7 +443,8 @@ const nav = [
   .article-meta .post-category:hover { text-decoration:underline; text-underline-offset:3px; }
   .tags { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:12px; }
   .tags span { color:var(--muted); font-size:12px; }
-  .prose { font-size:18px; line-height:1.9; overflow-wrap:anywhere; word-break:keep-all; }
+  .prose { font-size:17px; line-height:1.9; letter-spacing:-.012em; overflow-wrap:anywhere; word-break:keep-all; }
+  .prose h1 { font-weight:720; line-height:1.4; font-family:inherit; font-size:1.85em; margin:1.6em 0 .65em; }
   .article>.prose { padding-top:30px; }
   .prose p { margin:0 0 1.4em; }
   .prose h2 { font-family:inherit; font-size:27px; font-weight:690; margin:1.8em 0 .65em; color:var(--brand); letter-spacing:-.035em; }
@@ -404,6 +484,10 @@ const nav = [
   .footer a:hover { color:var(--accent); }
 
   @media(max-width:760px) {
+    [data-article-list] .post-row:has(.row-image), .home-post-list .post-row:has(.row-image) { grid-template-columns:minmax(0,1fr) 29%; column-gap:14px; }
+    .post-row .row-image { grid-area:1 / 2 / 3; }
+    .post-row:has(.row-image) p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .article-nav { gap:12px; }
     .shell { width:calc(100% - 44px); }
     .header-inner { flex-direction:column; gap:0; align-items:flex-start; min-height:0; padding-top:20px; }
     .wordmark { font-size:25px; }

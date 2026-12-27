@@ -3,6 +3,8 @@ title: "Hello Blog"
 description: "GitHub와 Astro로 시작하는 새로운 기록 공간. 첫 번째 글은 AI에게 맡기고, 그다음부터는 직접 써보려 합니다."
 date: 2026-12-26
 category: journal
+thumbnail: /hello-blog/images/hello-blog.jpg
+thumbnailAlt: 펼친 노트 위에 그려진 초록 언덕과 붉은 해, 옆에 놓인 만년필
 tags: [Blog, Astro, AI]
 ---
 
@@ -15,6 +17,8 @@ tags: [Blog, Astro, AI]
 ## 왜 Astro와 GitHub인가
 
 Astro는 글과 문서처럼 콘텐츠 중심의 웹사이트를 만들기에 적합한 오픈소스 프레임워크입니다. Markdown으로 작성한 글을 빌드할 때 HTML 페이지로 바꾸고, 필요한 부분에만 JavaScript를 붙일 수 있습니다. 매번 서버에서 페이지를 만드는 대신 미리 만들어진 페이지를 제공하는 방식이라 블로그를 단순하게 운영할 수 있습니다.
+
+[Astro 공식 문서![](/hello-blog/images/astro-guide.svg)](https://docs.astro.build/ko/ "card:첫 페이지를 만들고 Markdown으로 글을 관리하는 방법을 살펴보세요.")
 
 GitHub는 글과 코드, 이미지의 변경 이력을 관리하는 저장소로 활용합니다. 저장소에 글을 반영하면 GitHub Actions가 Astro를 빌드하고 GitHub Pages에 사이트를 배포합니다. 콘텐츠를 특정 글쓰기 플랫폼에만 두지 않고 파일로 관리할 수 있는 것도 장점입니다.
 
@@ -34,7 +38,7 @@ GitHub는 글과 코드, 이미지의 변경 이력을 관리하는 저장소로
 
 > 좋은 글을 쓰는 것만큼, 생각이 바뀌는 과정을 기록하는 것도 중요하다고 생각합니다.
 
-글은 **Markdown**으로 작성합니다. 중요한 문장은 굵게, 생각을 덧붙일 때는 *기울임 글씨*를 활용하고, 필요한 경우 다음과 같이 표로 정리합니다.
+관리자 화면에서 제목과 본문을 쓰고 **중요한 문장**을 굵게 표시하면, 편집기가 서식을 **Markdown**으로 바꿔 GitHub에 저장합니다. 여러 도구의 역할은 이렇게 표로 정리할 수 있습니다.
 
 | 도구 | 역할 |
 | --- | --- |
@@ -64,4 +68,4 @@ GitHub는 글과 코드, 이미지의 변경 이력을 관리하는 저장소로
 
 *이 글은 블로그 운영자의 요청에 따라 AI가 작성한 첫 번째 글입니다.*
 
-[브런치에서 이전에 쓴 글 보기](https://brunch.co.kr/@kkmd) · [Astro 공식 문서](https://docs.astro.build/)
+[브런치에서 이전에 쓴 글 보기](https://brunch.co.kr/@kkmd)
