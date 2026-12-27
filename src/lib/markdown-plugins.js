@@ -1,5 +1,5 @@
 import { visit } from 'unist-util-visit';
-import { tags, cardPrefix, cardImage, webUrl } from './format.js';
+import { tags, cardPrefix, pendingPrefix, cardImage, webUrl } from './format.js';
 
 export function safeMarkdown() {
   return tree => visit(tree, node => {
@@ -18,23 +18,40 @@ const span = (name, value) => ({
 
 // Keep ordinary Markdown link behavior outside standalone, explicitly marked cards.
 export function linkCards() {
-  return tree => visit(tree, 'element', p => {
-    if (p.tagName !== 'p' || p.children.length !== 1) return;
-    const link = p.children[0];
-    if (link.tagName !== 'a' || !link.properties.title?.startsWith(cardPrefix)) return;
-    const url = webUrl(link.properties.href);
-    if (!url) return;
-    const summary = link.properties.title.slice(cardPrefix.length).trim();
-    const image = link.children.find(child => child.tagName === 'img' && cardImage(child.properties.src));
-    const name = link.children.filter(child => child.type === 'text').map(child => child.value).join('').trim();
-    const copy = [span('card-title', name || url.hostname)];
-    if (summary) copy.push(span('card-summary', summary));
-    copy.push(span('card-domain', url.hostname + ' ↗'));
-    link.properties = {className:['link-card'], href:url.href, target:'_blank', rel:['noopener','noreferrer']};
-    link.children = [{type:'element',tagName:'span',properties:{className:['card-copy']},children:copy}];
-    if (image) {
-      image.properties = {src:cardImage(image.properties.src), alt:'', loading:'lazy', referrerPolicy:'no-referrer'};
-      link.children.push(image);
-    }
-  });
+  return (tree, file) => {
+    const tasks=[];
+    const online=process.env.GITHUB_ACTIONS==='true' && !file?.data?.astro?.frontmatter?.draft;
+    visit(tree, 'element', p => {
+      if (p.tagName !== 'p' || p.children.length !== 1) return;
+      const link = p.children[0];
+      if (link.tagName !== 'a') return;
+      const retry = link.properties.title?.startsWith(pendingPrefix);
+      if (!retry && !link.properties.title?.startsWith(cardPrefix)) return;
+      const url = webUrl(link.properties.href);
+      if (!url) return;
+      const summary = link.properties.title.slice(retry ? pendingPrefix.length : cardPrefix.length).trim();
+      const image = link.children.find(child => child.tagName === 'img' && cardImage(child.properties.src));
+      const name = link.children.filter(child => child.type === 'text').map(child => child.value).join('').trim();
+      const copy = [span('card-title', name || url.hostname)];
+      if (summary) copy.push(span('card-summary', summary));
+      copy.push(span('card-domain', url.hostname + ' ↗'));
+      link.properties = {className:['link-card'], href:url.href, target:'_blank', rel:['noopener','noreferrer']};
+      link.children = [{type:'element',tagName:'span',properties:{className:['card-copy']},children:copy}];
+      if (image) {
+        image.properties = {src:cardImage(image.properties.src), alt:'', loading:'lazy', referrerPolicy:'no-referrer'};
+        link.children.push(image);
+      }
+      if (online && retry && !image && !summary && name===url.hostname) {
+        tasks.push(import('./build-preview.js').then(async ({lookupPending})=>{
+          const data=await lookupPending(url.href);
+          if (!data) return;
+          if(data.title) copy[0]=span('card-title',data.title);
+          if(data.description) copy.splice(1,0,span('card-summary',data.description));
+          const src=cardImage(data.image.url);
+          if(src)link.children.push({type:'element',tagName:'img',properties:{src,alt:'',loading:'lazy',referrerPolicy:'no-referrer'},children:[]});
+        }));
+      }
+    });
+    if(tasks.length) return Promise.allSettled(tasks).then(()=>undefined);
+  };
 }

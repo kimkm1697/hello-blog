@@ -15,6 +15,7 @@ export function webUrl(value) {
 }
 
 export const cardPrefix = 'card:';
+export const pendingPrefix = 'card-auto:';
 export const localImage = path => /^\/[\w-]+\/images\/[\w.-]+\.(?:jpg|jpeg|webp|gif|avif|png|svg)$/i.test(path);
 
 // Do not submit local hosts, IP literals, credentials, or common private links for previews.

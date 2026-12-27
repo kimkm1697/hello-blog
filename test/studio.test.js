@@ -39,7 +39,7 @@ test('same-site lookup uses the published index, cache and requests stay isolate
   globalThis.localStorage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
   globalThis.fetch=async (url,options)=>{
     requests.push([url,options]);
-    if (url.searchParams.get('url').endsWith('/quota'))return new Response('',{status:429});
+    if (options.body.endsWith('/quota'))return new Response('',{status:429});
     return Response.json({status:'success',data:{title:'자동 제목',description:'설명',image:{url:src}}});
   };
   const lookup=createLookup(site,[{path:'/posts/one',title:'내 글',image:{url:'/hello-blog/images/one.jpg'}}]);
@@ -52,13 +52,14 @@ test('same-site lookup uses the published index, cache and requests stay isolate
   assert.deepEqual(a,await lookup(page));
   assert.equal(requests.length,1);
   const [url,opts]=requests[0];
-  assert.equal(url.origin,'https://api.microlink.io');
-  assert.equal(url.searchParams.get('url'),page);
+  assert.equal(url,'https://hello-blog-cards.kimkm1697.workers.dev/preview');
+  assert.equal(opts.method,'POST');
+  assert.equal(opts.body,page);
   assert.equal(opts.credentials,'omit');
   assert.equal(opts.headers,undefined);
   await lookup(page,true);
   assert.equal(requests.length,2);
-  await assert.rejects(()=>lookup(page+'/quota'),/한도/);
+  await assert.rejects(()=>lookup(page+'/quota'),/잠시 후/);
 });
 
 test('draft history is bounded, flat and spaced, and never changes file identity',()=>{
@@ -83,4 +84,12 @@ test('character count excludes Markdown syntax and URLs',()=>{
   assert.equal(readingStats(parser.parse('**가나다**')),'3자 · 약 1분');
   assert.equal(readingStats(parser.parse('[문서]('+page+' "card:설명")')),'2자 · 약 1분');
   assert.match(readingStats(parser.parse('가'.repeat(451))),/2분/);
+});
+
+test('failed automatic cards retain the publish marker, handwritten cards do not',()=>{
+  const markdown='[news.example.org]('+page+' "card-auto:")';
+  const pending=parser.parse(markdown);
+  assert.equal(pending.firstChild.attrs.retry,true);
+  assert.equal(serializer.serialize(pending),markdown);
+  assert.equal(parser.parse(markdown.replace('card-auto:','card:')).firstChild.attrs.retry,false);
 });

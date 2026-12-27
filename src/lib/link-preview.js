@@ -1,5 +1,8 @@
 import { cardImage, publicUrl } from './format.js';
 
+import { previewUrl } from './preview-fields.js';
+
+export const workerEndpoint = 'https://hello-blog-cards.kimkm1697.workers.dev/preview';
 const storageKey = 'kevins-notes-link-previews-v1';
 const inFlight = new Map();
 const ttl = 7 * 86400000;
@@ -26,10 +29,8 @@ async function request(key) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(),10000);
   try {
-    const api = new URL('https://api.microlink.io/');
-    api.searchParams.set('url', key);
-    const response = await fetch(api, {credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', signal:controller.signal});
-    if (response.status === 429) throw Error('오늘의 무료 조회 한도에 도달했습니다.');
+    const response = await fetch(workerEndpoint, {method:'POST',body:key,credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', signal:controller.signal});
+    if (response.status === 429) throw Error('요청이 많습니다. 잠시 후 다시 시도하세요.');
     if (!response.ok) throw Error('페이지 정보를 불러오지 못했습니다.');
     const result = await response.json();
     if (result.status !== 'success' || result.statusCode >= 400) throw Error('페이지가 공개 정보를 제공하지 않습니다.');
@@ -53,9 +54,8 @@ export function createLookup(site, posts) {
       if (!post) throw Error('블로그에 발행된 글을 찾지 못했습니다.');
       return metadata(post);
     }
-    for (const key of [...url.searchParams.keys()])
-      if (/^(utm_.*|fbclid|gclid|mc_cid|mc_eid)$/i.test(key)) url.searchParams.delete(key);
-    const key = url.href;
+    const key = previewUrl(value)?.href;
+    if (!key) throw Error('공개 HTTPS 주소만 자동 조회할 수 있습니다.');
     const hit = !refresh && cache().find(row => row.key === key);
     if (hit) return metadata({title:hit.data.title,description:hit.data.summary,image:{url:hit.data.image}});
     if (!inFlight.has(key)) inFlight.set(key,request(key).finally(() => inFlight.delete(key)));

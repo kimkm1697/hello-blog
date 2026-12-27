@@ -1,10 +1,12 @@
 ---
+import { PanelLeft, ArrowUpRight, ChevronDown, Eye, X, Maximize, Minimize, MoreHorizontal, Keyboard, Image as Photo, Undo2, Redo2, Link2, SquareArrowOutUpRight, Table2, List, ListOrdered, TextQuote, Bold, Italic, Underline, Baseline, History, FileDown, Save, BookOpen, NotebookPen, FilePlus2, Search, ArrowRight, Heading1, Heading2, Heading3 } from '@lucide/astro';
 import { categories, bookGenres } from '../../lib/categories';
 import { getCollection } from 'astro:content';
 import { readdirSync } from 'node:fs';
 import { colors, localImage } from '../../lib/format';
 import '../../styles/cards.css';
 import '../../styles/studio.css';
+import '../../styles/writing.css';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const images = readdirSync('public/images').map(file => base + '/images/' + file).filter(localImage);
 const publicPosts = (await getCollection('posts', ({data}) => !data.draft && data.kind !== 'reading-log'))
@@ -20,41 +22,35 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.github.com https://api.microlink.io; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.github.com https://hello-blog-cards.kimkm1697.workers.dev; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Writing Studio | Kevin’s Notes</title>
 </head>
 <body>
-<header class="top"><div class="wrap top-inner">
-  <a class="brand" href={base + '/'}>Kevin’s Notes<span>.</span></a>
-  <span class="studio">Writing Studio</span>
-  <a class="site" href={base + '/'} target="_blank" rel="noopener">블로그 보기 ↗</a>
-</div></header>
-<main class="wrap" id="studio" data-base={base} data-site={Astro.site?.origin} data-posts={JSON.stringify(publicPosts)}>
-  <section class="connection">
-    <div><h1>글과 독서 기록</h1><p>작성하고, 정리하고, 공개할 때 발행하세요.</p></div>
-    <div class="auth">
-      <span id="connection-status" class="pill">연결되지 않음</span>
-      <button type="button" id="connect-open" class="secondary">GitHub 연결</button>
-      <button type="button" id="disconnect" class="secondary" hidden>연결 해제</button>
-    </div>
-  </section>
-  <section class="auth-box" id="auth-panel" hidden>
-    <h2>GitHub 연결</h2>
-    <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Fine-grained personal access token 만들기 ↗</a></p>
-    <p>Repository access: <strong>Only select repositories → hello-blog</strong>, Contents: <strong>Read and write</strong>. 만료일을 설정하세요. 토큰은 이 탭의 메모리에만 보관하며 저장하거나 글에 포함하지 않습니다.</p>
-    <label for="token">GitHub 토큰</label>
-    <div class="auth-input"><input type="password" id="token" autocomplete="off" placeholder="github_pat_…" spellcheck="false" /><button type="button" id="connect">연결</button></div>
-    <p class="small">관리자 화면의 주소 자체는 공개됩니다. GitHub 권한이 있어야 저장할 수 있습니다. 이 저장소의 글·사진·변경 이력은 공개됩니다.</p>
-  </section>
+<header class="studio-nav">
+  <nav aria-label="글쓰기 메뉴">
+    <button id="library-open" class="icon" aria-label="내 문서" title="내 문서"><PanelLeft/></button>
+    <a class="wordmark" href={base + '/'} target="_blank" rel="noopener" title="블로그 보기">Kevin’s Notes<span>.</span></a>
+    <span class="path-sep">/</span><span id="doc-kind">새 글</span>
+    <div class="spacer"></div>
+    <span id="save-state" role="status"></span>
+    <button id="focus-toggle" class="icon" aria-label="집중 모드" title="집중 모드 (⌘/Ctrl + Shift + F)" aria-pressed="false"><Maximize/><Minimize/></button>
+    <button id="preview-open" aria-label="미리보기" title="미리보기"><Eye/><span>미리보기</span></button>
+    <button id="settings-open" class="primary">발행 설정 <ArrowRight/></button>
+    <button id="options-open" class="icon" aria-label="글쓰기 옵션" title="글쓰기 옵션"><MoreHorizontal/></button>
+  </nav>
+</header>
+<main id="studio" data-base={base} data-site={Astro.site?.origin} data-posts={JSON.stringify(publicPosts)}>
   <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
-  <div class="workspace">
-    <aside class="sidebar" aria-label="문서 목록">
-      <div class="side-head"><h2>문서</h2><button type="button" id="refresh" class="text-button" disabled>새로고침</button></div>
+  <dialog class="drawer left" id="library" aria-label="내 문서">
+    <div class="drawer-heading"><a href={base + '/'} target="_blank" rel="noopener">Kevin’s Notes <ArrowUpRight/></a><button class="icon" data-close aria-label="닫기"><X/></button></div>
+    <section class="drawer-content">
+      <div class="side-head"><h2>내 문서</h2><button type="button" id="refresh" class="text-button" disabled>새로고침</button></div>
       <div class="new-items">
-        <button type="button" data-new="article">+ 새 글</button>
-        <button type="button" data-new="review">+ 책 후기</button>
-        <button type="button" data-new="reading-log">+ 독서 기록</button>
+        <button type="button" data-new="article"><FilePlus2 />새 글</button>
+        <button type="button" data-new="review"><BookOpen />책 후기</button>
+        <button type="button" data-new="reading-log"><NotebookPen />독서 기록</button>
       </div>
+      <div class="search"><Search/><input type="search" id="search" placeholder="제목으로 찾기" aria-label="제목으로 찾기" /></div>
       <label class="sr-only" for="filter">문서 필터</label>
       <select id="filter"><option value="all">모든 문서</option><option value="article">일반 글</option><option value="review">책 후기</option><option value="reading-log">독서 기록</option><option value="local">로컬 초안</option></select>
       <div id="documents" class="documents" aria-label="편집할 글"></div>
@@ -63,14 +59,82 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
         <label class="text-button import-label" for="import">백업 가져오기</label><input class="sr-only" type="file" id="import" accept=".json,application/json" />
         <p>로컬 초안은 이 브라우저에만 남습니다. 브라우저 데이터를 지우기 전에 백업하세요.</p>
       </div>
-    </aside>
-    <section class="editor" aria-label="글 편집기">
-      <div class="editor-head">
-        <div><p class="type" id="doc-kind">새 글</p><h2 id="editor-title">제목 없는 글</h2></div>
-        <span class="pill" id="doc-state">미저장</span>
+
+    <button id="library-connect" type="button" class="secondary">GitHub 연결</button>
+    </section>
+  </dialog>
+  <form id="editor-form">
+    <section class="manuscript" aria-label="글 편집기">
+      <div class="kicker">
+        <button type="button" id="board" title="게시판과 날짜 변경"><span id="board-name">Journal</span><ChevronDown/></button>
+        <span class="sep">·</span><span id="display-date"></span>
+        <button type="button" id="cover-shortcut"><Photo/><span>대표 이미지</span></button>
       </div>
-      <form id="editor-form">
-        <label for="title">제목</label><input id="title" required maxlength="140" placeholder="글 제목을 입력하세요" />
+      <textarea rows="1" id="title" aria-label="제목" required maxlength="140" placeholder="제목을 입력하세요"></textarea>
+      <textarea rows="1" id="description" aria-label="한 줄 요약" maxlength="300" placeholder="글을 한 줄로 소개해 주세요"></textarea>
+      <div id="writing-area">
+        <div class="toolbar" role="group" aria-label="편집 도구">
+          <div class="tool-scroll">
+            <div class="select-tool"><select id="block-style" aria-label="제목 스타일">
+              <option value="0">본문</option>{[1,2,3].map(n => <option value={n}>제목 {n}</option>)}
+            </select><ChevronDown/></div>
+            <i class="rule"></i>
+            <button type="button" data-tool="strong" aria-label="굵게" title="굵게 (⌘/Ctrl + B)"><Bold/></button>
+            <button type="button" data-tool="em" aria-label="기울임" title="기울임 (⌘/Ctrl + I)"><Italic/></button>
+            <button type="button" data-tool="underline" aria-label="밑줄" title="밑줄 (⌘/Ctrl + U)"><Underline/></button>
+            <div class="color-tool" title="글자색"><Baseline/><ChevronDown/>
+              <select id="font-color" aria-label="글자색"><option value="">기본색</option>
+              {Object.entries(colors).map(([value,label]) => <option value={value} class={'ink-'+value}>{label}</option>)}
+              </select>
+            </div>
+            <i class="rule"></i>
+            <button type="button" data-tool="blockquote" title="인용" aria-label="인용"><TextQuote/></button>
+            <button type="button" data-tool="bullet_list" title="글머리 목록" aria-label="글머리 목록"><List/></button>
+            <button type="button" data-tool="ordered_list" title="번호 목록" aria-label="번호 목록"><ListOrdered/></button>
+            <i class="rule"></i>
+            <button type="button" data-tool="link" aria-label="링크" title="링크 (⌘/Ctrl + K)"><Link2/></button>
+            <button type="button" data-tool="card" aria-label="링크 카드" title="링크 카드"><SquareArrowOutUpRight/></button>
+            <button type="button" data-tool="table" aria-label="표 삽입" title="표 삽입"><Table2/></button>
+            <input class="sr-only" id="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled />
+            <button type="button" id="upload-label" title="사진 업로드" aria-label="사진 업로드"><Photo/></button>
+            <div class="spacer"></div>
+            <i class="rule"></i>
+            <button type="button" data-tool="undo" title="실행 취소" aria-label="실행 취소"><Undo2/></button>
+            <button type="button" data-tool="redo" title="다시 실행" aria-label="다시 실행"><Redo2/></button>
+          </div>
+          <div id="table-tools" hidden>
+            <button type="button" data-tool="rowAdd">행 추가</button>
+              <button type="button" data-tool="colAdd">열 추가</button>
+              <button type="button" data-tool="rowDel">행 삭제</button>
+              <button type="button" data-tool="colDel">열 삭제</button>
+              <button type="button" data-tool="tableDel">표 삭제</button>
+              <button type="button" data-tool="afterTable">표 아래로 ↓</button>
+            </div>
+
+        </div>
+        <div id="rich-body"></div>
+        <div id="commands" role="listbox" aria-label="블록 추가" hidden>
+          {[
+            ['h1','제목 1',Heading1,'#'], ['h2','제목 2',Heading2,'##'], ['h3','제목 3',Heading3,'###'],
+            ['blockquote','인용',TextQuote,'>'], ['bullet_list','글머리 목록',List,'-'], ['ordered_list','번호 목록',ListOrdered,'1.'],
+            ['card','링크 카드',SquareArrowOutUpRight,''], ['table','표',Table2,''], ['photo','사진',Photo,'']
+          ].map(([key,label,Icon,shortcut])=><button type="button" role="option" tabindex="-1" data-command={key}><Icon/>{label}<small>{shortcut}</small></button>)}
+        </div>
+      </div>
+      <textarea id="body" rows="16" aria-label="Markdown 원문" hidden></textarea>
+      <p id="paste-status" role="status" hidden></p>
+    </section>
+    <footer class="body-tools">
+      <span id="reading-stats"></span>
+      <div class="spacer"></div>
+      <button type="button" id="mode-toggle">Markdown 원문</button>
+      <button type="button" id="history-open" aria-label="이전 버전" disabled title="저장된 이전 버전"><History/><span>이전 버전</span></button>
+      <button type="button" id="keys-open" title="단축키" aria-label="단축키"><Keyboard/><span>단축키</span></button>
+    </footer>
+    <dialog class="drawer" id="settings" aria-labelledby="publish-label">
+      <div class="drawer-heading"><strong id="publish-label">발행 설정</strong><button class="icon" type="button" data-close aria-label="닫기"><X/></button></div>
+      <div class="drawer-content">
+        <div class="doc-heading"><span id="doc-state"></span><h2 id="editor-title"></h2></div>
         <div class="two">
           <div><label for="date">작성일</label><input id="date" type="date" required /></div>
           <div><label for="category">게시판</label><select id="category">{categories.map(c=><option value={c.id}>{c.label}</option>)}</select></div>
@@ -91,7 +155,6 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
           <div><label for="progress">읽은 범위 / 진도</label><input id="progress" placeholder="예: 1장 · 10–45쪽" maxlength="120" /></div>
         </div>
         <p id="reading-note" class="small" hidden>책 후기를 먼저 로컬 초안으로 저장한 뒤 독서 기록을 연결할 수 있습니다. 후기와 기록은 각각 공개할 수 있습니다.</p>
-        <label for="description">한 줄 요약</label><input id="description" maxlength="300" placeholder="글 목록에 표시할 요약" />
         <label for="tags">태그 (쉼표 구분)</label><input id="tags" placeholder="Product, Data" maxlength="300" />
         <section id="thumbnail-fields">
           <div class="field-title"><strong>대표 이미지</strong><span class="small">목록 · 본문 · LinkedIn</span></div>
@@ -117,66 +180,52 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
             <p class="small">공유 요약 · <span id="preview-summary"></span></p>
           </details>
         </section>
-        <div class="field-title body-tools">
-          <strong>본문</strong>
-          <span class="small" id="reading-stats"></span>
-          <button type="button" class="text-button" id="mode-toggle">Markdown 원문</button>
-          <button type="button" class="secondary" id="preview-open">미리보기</button>
-        </div>
+    <div class="auth">
+      <span id="connection-status" class="pill">연결되지 않음</span>
+      <button type="button" id="connect-open" class="secondary">GitHub 연결</button>
+      <button type="button" id="disconnect" class="secondary" hidden>연결 해제</button>
+    </div>
+  <section class="auth-box" id="auth-panel" hidden>
+
+    <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Fine-grained personal access token 만들기 ↗</a></p>
+    <p><strong>hello-blog</strong> 저장소만 선택하고 Contents 권한을 <strong>Read and write</strong>로 설정하세요. 만료일을 설정하세요. 토큰은 이 탭의 메모리에만 보관하며 저장하거나 글에 포함하지 않습니다.</p>
+    <label for="token">GitHub 토큰</label>
+    <div class="auth-input"><input type="password" id="token" autocomplete="off" placeholder="github_pat_…" spellcheck="false" /><button type="button" id="connect">연결</button></div>
+    <p class="small">관리자 화면의 주소 자체는 공개됩니다. GitHub 권한이 있어야 저장할 수 있습니다. 이 저장소의 글·사진·변경 이력은 공개됩니다.</p>
+  </section>
+
+        <p class="small">발행하면 원문과 변경 이력이 공개되며 GitHub Actions로 배포됩니다. <a href="https://github.com/kimkm1697/hello-blog/actions" target="_blank" rel="noopener">배포 기록 ↗</a></p>
+      </div>
+      <div class="publish-bar"><button type="button" data-close>계속 작성</button><button type="submit" class="primary" id="publish" disabled>GitHub에 발행 <ArrowRight/></button></div>
+    </dialog>
+    <dialog class="drawer" id="options" aria-label="글쓰기 옵션">
+      <div class="drawer-heading"><strong>글쓰기 옵션</strong><button class="icon" type="button" data-close aria-label="닫기"><X/></button></div>
+      <div class="drawer-content">
+        <h3>현재 초안</h3>
+        <button type="button" id="local-save"><Save/>이 브라우저에 저장 <small>⌘ / Ctrl + S</small></button>
+        <button type="button" id="download-md"><FileDown/>Markdown 다운로드</button>
+        <button type="button" class="danger" id="discard" hidden>로컬 초안 삭제</button>
+        <p class="small">초안과 이전 버전은 현재 브라우저에 저장됩니다. 내 문서에서 백업할 수 있습니다.</p>
+        <h3>링크 카드</h3>
         <div id="paste-options">
           <label><input type="checkbox" id="auto-card" checked /> 빈 줄에 URL 붙여넣어 카드 만들기</label>
-          <span class="small">외부 주소는 Microlink로 조회합니다. 비공개 링크는 자동 조회를 꺼 주세요.</span>
+          <span class="small">외부 공개 주소는 내 Cloudflare Worker로 조회합니다. 비공개 링크는 붙여넣기 전에 꺼 주세요.</span>
         </div>
-        <p id="paste-status" role="status" hidden></p>
-        <div id="writing-area">
-          <div class="toolbar" role="group" aria-label="편집 도구">
-            <select id="block-style" aria-label="제목 스타일">
-              <option value="0">본문</option>{[1,2,3].map(n => <option value={n}>제목 {n} · H{n}</option>)}
-            </select>
-            <button type="button" data-tool="strong" aria-label="굵게" title="굵게 (⌘/Ctrl+B)"><b>B</b></button>
-            <button type="button" data-tool="em" aria-label="기울임" title="기울임"><i>I</i></button>
-            <button type="button" data-tool="underline" aria-label="밑줄" title="밑줄 (⌘/Ctrl+U)"><u>U</u></button>
-            <select id="font-color" aria-label="글자색"><option value="">글자색</option>
-              {Object.entries(colors).map(([value,label]) => <option value={value} class={'ink-'+value}>{label}</option>)}
-            </select>
-            <button type="button" data-tool="blockquote">인용</button>
-            <button type="button" data-tool="bullet_list">• 목록</button>
-            <button type="button" data-tool="ordered_list">1. 목록</button>
-            <button type="button" data-tool="link">링크</button>
-            <button type="button" data-tool="card">링크 카드</button>
-            <button type="button" data-tool="table">표 삽입</button>
-            <input class="sr-only" id="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled />
-            <label id="upload-label" for="image" class="upload-btn">사진 업로드</label>
-            <button type="button" data-tool="undo" title="실행 취소" aria-label="실행 취소">↶</button>
-            <button type="button" data-tool="redo" title="다시 실행" aria-label="다시 실행">↷</button>
-            <div id="table-tools" hidden>
-              <button type="button" data-tool="rowAdd">행 추가</button>
-              <button type="button" data-tool="colAdd">열 추가</button>
-              <button type="button" data-tool="rowDel">행 삭제</button>
-              <button type="button" data-tool="colDel">열 삭제</button>
-              <button type="button" data-tool="tableDel">표 삭제</button>
-              <button type="button" data-tool="afterTable">표 아래로 ↓</button>
-            </div>
-          </div>
-          <div id="rich-body"></div>
-        </div>
-        <textarea id="body" rows="16" aria-label="Markdown 원문" hidden></textarea>
-        <div class="draft-info">
-          <span class="small" id="save-state" role="status">이 브라우저에 초안이 자동 저장됩니다.</span>
-          <button type="button" id="history-open" class="text-button" disabled>이전 버전</button>
-        </div>
-        <p class="small">사진 업로드는 GitHub 연결 후 가능합니다. 업로드한 이미지는 글 발행 전에도 공개 저장소에 보관됩니다.</p>
-        <div class="actions">
-          <button type="button" class="secondary" id="local-save">로컬 초안 저장</button>
-          <button type="button" class="secondary" id="download-md">Markdown 다운로드</button>
-          <button type="submit" id="publish" disabled>GitHub에 발행</button>
-          <button type="button" class="danger text-button" id="discard" hidden>로컬 초안 삭제</button>
-        </div>
-        <p class="small">발행하면 main 브랜치에 커밋되며 GitHub Actions가 사이트를 다시 빌드합니다. <a href="https://github.com/kimkm1697/hello-blog/actions" target="_blank" rel="noopener">배포 상태 확인 ↗</a></p>
-      </form>
-    </section>
-  </div>
+
+        <h3>이미지</h3><p class="small">GitHub 연결 후 사진을 올릴 수 있습니다. 업로드한 파일은 글을 발행하기 전에도 공개됩니다.</p>
+      </div>
+    </dialog>
+  </form>
 </main>
+<dialog id="keys" class="drawer" aria-label="단축키">
+ <div class="drawer-heading"><strong>글쓰기 단축키</strong><button class="icon" type="button" data-close aria-label="닫기"><X/></button></div>
+ <div class="drawer-content">
+   <h3>빈 줄에서</h3>
+   {['제목 1|# + Space','제목 2|## + Space','제목 3|### + Space','글머리 목록|- + Space','번호 목록|1. + Space','인용|> + Space','블록 추가|/','링크 카드|URL 붙여넣기','방금 적용한 서식 해제|Backspace'].map(row=><p>{row.split('|')[0]}<kbd>{row.split('|')[1]}</kbd></p>)}
+   <h3>편집</h3>
+   {['굵게|B','기울임|I','밑줄|U','링크|K','초안 저장|S','집중 모드|Shift + F'].map(row=><p>{row.split('|')[0]}<kbd>⌘ / Ctrl + {row.split('|')[1]}</kbd></p>)}
+ </div>
+</dialog>
 <dialog id="link-dialog" aria-labelledby="dialog-heading">
   <form id="link-form">
     <h2 id="dialog-heading">링크 카드</h2>
@@ -186,7 +235,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
         <label><input type="checkbox" id="dialog-auto" checked /> 주소 붙여넣을 때 자동 조회</label>
         <button type="button" id="lookup" class="text-button">정보 불러오기</button>
       </div>
-      <p class="small">외부 공개 주소는 Microlink로 전송합니다. 불러온 항목도 직접 고칠 수 있습니다.</p>
+      <p class="small">외부 공개 주소는 내 Cloudflare Worker로 조회합니다. 비공개 링크는 자동 조회를 꺼 주세요.</p>
       <p class="small" id="lookup-state" role="status"></p>
     </div>
     <label for="link-label">제목</label><input id="link-label" maxlength="180" placeholder="비워 두면 도메인이 표시됩니다" />
@@ -233,14 +282,5 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
 <script>
   import '../../lib/admin';
 </script>
-<style is:global>
-  :root { color-scheme:light; --bg:#f9f8f4; --paper:#fffefa; --ink:#252822; --muted:#6a7065; --line:#dadcd4; --green:#3f654b; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',sans-serif; background:var(--bg);color:var(--ink); }
-  *{box-sizing:border-box} [hidden]{display:none!important} body{margin:0} a{color:var(--green)} button,input,select,textarea{font:inherit} button,label.upload-btn{cursor:pointer} button:disabled,input:disabled{cursor:not-allowed;opacity:.55} button{border:1px solid var(--green); background:var(--green);color:white;border-radius:6px;padding:10px 14px;font-size:14px;font-weight:650;min-height:40px} button:hover:not(:disabled){filter:brightness(.92)} button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-  .wrap{width:min(1140px,calc(100% - 48px));margin:auto}.top{border-bottom:1px solid var(--line)}.top-inner{height:68px;display:flex;align-items:center;gap:20px}.brand{font:700 23px Georgia,serif;letter-spacing:-.8px;color:var(--ink);text-decoration:none}.brand span{color:var(--green)}.studio{color:var(--muted);font-size:13px;border-left:1px solid var(--line);padding-left:20px}.site{margin-left:auto;font-size:13px;text-decoration:none}
-  .connection{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:36px 0 26px}h1{font-size:32px;letter-spacing:-.045em;margin:0 0 8px}p{line-height:1.65}.connection p{color:var(--muted);margin:0;font-size:14px}.auth{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pill{display:inline-flex;border:1px solid var(--line);border-radius:5px;padding:5px 8px;font-size:12px;color:var(--muted);white-space:nowrap}.secondary{background:transparent;color:var(--green);border-color:var(--line)}.auth-box,.editor,.sidebar{border:1px solid var(--line);border-radius:9px;background:var(--paper)}.auth-box{padding:22px;margin-bottom:18px}.auth-box h2{margin:0;font-size:20px}.auth-box p{font-size:14px}.auth-input{display:flex;gap:8px;max-width:650px}.auth-input input{flex:1;min-width:0}.notice{padding:12px 14px;border:1px solid #bbcdb8;background:#eef4eb;color:#294c34;border-radius:6px;margin:0 0 16px;font-size:14px;white-space:pre-wrap}.notice.error{background:#fff3ef;border-color:#e6c3b4;color:#963c25}
-  .workspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start;padding-bottom:64px}.sidebar{padding:16px;position:sticky;top:16px}.side-head,.editor-head,.field-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.side-head h2{font-size:16px;margin:0}.text-button{padding:2px 0;border:0;background:transparent;color:var(--green);font-size:12px;min-height:unset;text-decoration:underline;text-underline-offset:3px}.new-items{display:grid;gap:7px;margin:16px 0}.new-items button{background:#eef2ec;color:var(--green);border-color:#d5e1d3;text-align:left}.documents{margin-top:12px;display:grid;gap:6px;max-height:460px;overflow:auto}.doc{border:1px solid transparent;background:transparent;color:var(--ink);text-align:left;font-weight:600;padding:10px;border-radius:6px;display:flex;flex-direction:column;gap:5px;width:100%;overflow-wrap:anywhere}.doc.active{border-color:#bdcdbb;background:#edf2ea}.doc small{font-size:11px;color:var(--muted);font-weight:400}.backup{border-top:1px solid var(--line);padding-top:16px;margin-top:22px;display:flex;gap:10px;flex-wrap:wrap}.backup p{font-size:12px;color:var(--muted);margin:0}.import-label{cursor:pointer;align-self:center}.empty{font-size:13px;color:var(--muted);padding:12px 0}
-  .editor{padding:24px 28px;min-width:0}.editor-head{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:20px}.type{font-size:12px;color:var(--green);font-weight:700;margin:0 0 7px}.editor-head h2{font-size:25px;line-height:1.3;letter-spacing:-.04em;margin:0;overflow-wrap:anywhere}.editor form{display:grid;gap:9px}.editor label,.auth-box label{font-size:13px;font-weight:650;color:var(--ink);display:block;margin-top:8px}input,select,textarea{width:100%;border:1px solid #ccd0c7;border-radius:6px;background:white;padding:10px 11px;color:var(--ink);min-height:42px}textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.65;resize:vertical;font-size:14px;min-height:300px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two label{margin-bottom:8px}.toolbar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:-2px}.toolbar button,.toolbar .upload-btn{background:transparent;color:var(--green);border:1px solid var(--line);border-radius:5px;font-size:12px;min-height:32px;padding:7px 10px;margin:0;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.cover-field{display:flex;gap:8px;align-items:center}.cover-field input:not(.sr-only){min-width:0}.editor .cover-upload{flex-shrink:0;border:1px solid var(--line);border-radius:5px;color:var(--green);padding:10px 9px;margin:0;white-space:nowrap;font-size:12px}.cover-field+.small{margin-top:6px}.upload-btn.disabled{opacity:.45;cursor:not-allowed}.small{font-size:12px;margin:0;color:var(--muted)}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:16px;margin-top:13px}.danger{color:#a33b2e;margin-left:auto}.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.sr-only:focus-visible + label{outline:2px solid var(--green)}
-  @media(max-width:760px){.wrap{width:calc(100% - 28px)}.studio{display:none}.connection{align-items:flex-start;flex-direction:column}.workspace{grid-template-columns:1fr}.sidebar{position:static}.new-items{grid-template-columns:repeat(3,1fr)}.new-items button{font-size:12px}.documents{max-height:210px}.editor{padding:18px}.two{grid-template-columns:1fr}.top-inner{gap:8px}.editor-head h2{font-size:21px}}
-</style>
 </body>
 </html>

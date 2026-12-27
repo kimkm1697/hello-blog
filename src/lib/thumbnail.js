@@ -31,6 +31,7 @@ export function thumbnail(base, onChange, lock, upload) {
     pending = preview = small = null;
   }
   function show() {
+    $('cover-shortcut').querySelector('span').textContent=path||pending?'대표 이미지 변경':'대표 이미지';
     $('thumbnail-preview').src = preview || uploaded.get(path) || path || fallback;
     $('thumbnail-upload').hidden = !pending;
     $('thumbnail-clear').hidden = $('alt-field').hidden = !pending && !path;

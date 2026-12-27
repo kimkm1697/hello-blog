@@ -13,15 +13,6 @@
 .social-preview img {width:100%; height:auto; display:block}
 .social-preview div {padding:12px 10px; background:white; overflow-wrap:anywhere}
 .social-preview span {display:block; color:#505e6a; margin-top:5px; font-size:12px}
-#writing-area {background:white; border:1px solid #ccd0c7; border-radius:6px}
-#writing-area:focus-within {border-color:var(--green)}
-#writing-area .toolbar {position:sticky; top:0; background:var(--paper); z-index:2; padding:10px; border-radius:6px 6px 0 0; border-bottom:1px solid var(--line); gap:5px}
-#writing-area .toolbar select {width:auto; font-size:13px; min-height:33px; padding:4px}
-#writing-area .toolbar button[aria-pressed=true] {color:white; background:var(--green)}
-#writing-area .toolbar button {min-width:33px; padding-inline:7px}
-#writing-area .toolbar :is(b,u,i) {font: 16px Georgia,serif}
-#writing-area .toolbar b {font-weight:800}
-#writing-area .toolbar i {font-style:italic}
 #table-tools {width:100%; display:flex; flex-wrap:wrap; gap:5px}
 #rich-body .ProseMirror {padding:16px 22px 50px; min-height:370px; font-size:17px; line-height:1.85; outline:none; overflow-wrap:anywhere; scroll-margin:170px 0 70px}
 .ProseMirror p {margin:.5em 0 1em}
@@ -45,12 +36,8 @@
 #dialog-error {color:#963c25}
 @media(max-width:600px) {
   #rich-body .ProseMirror {padding:10px 12px 30px; font-size:16px}
-  #writing-area .toolbar {padding:7px; gap:4px}
-  #writing-area .toolbar :is(button,.upload-btn) {padding:6px 8px}
-  .editor .editor-head>div {min-width:0}
-}
 
-.body-tools {flex-wrap:wrap}
+}
 .body-tools #reading-stats {margin-right:auto; color:var(--muted)}
 .body-tools #preview-open,.dialog-top button {font-size:13px; padding:6px 11px; min-height:34px}
 #paste-options {display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin:0 0 5px}
@@ -101,8 +88,6 @@
 #versions pre {white-space:pre-wrap; font:14px/1.7 ui-monospace,monospace; margin:0; padding:13px; max-height:150px; overflow:auto; background:#f3f5ef; border-radius:6px}
 #versions button {justify-self:start; font-size:13px; padding:7px 10px; min-height:32px}
 @media(max-width:560px) {
-  .body-tools {gap:6px 10px}
-  .body-tools #reading-stats {width:65%}
   .dialog-top {padding:12px}
   .dialog-top strong {font-size:14px}
   #reader-sheet {padding:25px 16px}

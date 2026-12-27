@@ -2,11 +2,11 @@ import MarkdownIt from 'markdown-it';
 import { Schema } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
 import { schema as common, MarkdownParser, MarkdownSerializer, defaultMarkdownParser, defaultMarkdownSerializer } from 'prosemirror-markdown';
-import { tags, colors, cardImage, cardPrefix, webUrl } from './format.js';
+import { tags, colors, cardImage, cardPrefix, pendingPrefix, webUrl } from './format.js';
 
 const card = {
   group:'block', atom:true, draggable:true,
-  attrs:{url:{}, title:{}, summary:{default:''}, image:{default:''}},
+  attrs:{url:{}, title:{}, summary:{default:''}, image:{default:''}, retry:{default:false}},
   toDOM({attrs}) {
     const copy = ['span', {class:'card-copy'}, ['span', {class:'card-title'}, attrs.title]];
     if (attrs.summary) copy.push(['span', {class:'card-summary'}, attrs.summary]);
@@ -54,8 +54,9 @@ function readCard(children) {
   const title = open.attrGet('title');
   const url = webUrl(open.attrGet('href'));
   const image = children.length === 4 ? children[2].attrGet('src') : '';
-  if (!url || !title?.startsWith(cardPrefix)) return;
-  return {url:url.href,title:label.content,summary:title.slice(cardPrefix.length),image:cardImage(image)};
+  const retry = title?.startsWith(pendingPrefix);
+  if (!url || (!retry && !title?.startsWith(cardPrefix))) return;
+  return {url:url.href,retry,title:label.content,summary:title.slice(retry?pendingPrefix.length:cardPrefix.length),image:cardImage(image)};
 }
 
 md.core.ruler.after('text_join', 'studio-blocks', state => {
@@ -97,7 +98,7 @@ export const serializer = new MarkdownSerializer({
     const thumb = src ? '![](' + src + ')' : '';
     const href = webUrl(url).href.replace(/\(/g,'%28').replace(/\)/g,'%29');
     const description = summary.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-    state.write('[' + state.esc(title) + thumb + '](' + href + ' "' + cardPrefix + description + '")');
+    state.write('[' + state.esc(title) + thumb + '](' + href + ' "' + (node.attrs.retry ? pendingPrefix : cardPrefix) + description + '")');
     state.closeBlock(node);
   },
   table(state,table) {

@@ -1,3 +1,4 @@
+import { shortcuts, slashMenu, fitField } from './writing-tools.js';
 import { Fragment } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -7,7 +8,8 @@ import { history, undo, redo } from 'prosemirror-history';
 import { wrapInList, splitListItem, liftListItem } from 'prosemirror-schema-list';
 import { tableEditing, isInTable, goToNextCell, addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable } from 'prosemirror-tables';
 import { schema, parser, serializer } from './rich-markdown';
-import { cardImage, publicUrl, webUrl } from './format';
+import { cardImage, webUrl } from './format';
+import { previewUrl } from './preview-fields';
 import { createLookup } from './link-preview';
 
 const $ = id => document.getElementById(id);
@@ -29,7 +31,9 @@ export function editor(onChange, notice) {
     strong:toggleMark(marks.strong), em:toggleMark(marks.em), underline:toggleMark(marks.underline),
     undo, redo, rowAdd:addRowAfter, colAdd:addColumnAfter, colDel:deleteColumn, rowDel:deleteRow, tableDel:deleteTable
   };
+  const slash = slashMenu();
   const plugins = [
+    ...shortcuts(),
     history(),
     keymap({
       'Mod-b':commands.strong, 'Mod-i':commands.em, 'Mod-u':commands.underline,
@@ -45,8 +49,10 @@ export function editor(onChange, notice) {
     attributes:{role:'textbox','aria-label':'본문','aria-multiline':'true',lang:'ko'},
     editable:() => !locked,
     scrollMargin:{top:170,bottom:60,left:0,right:0},
+    handleKeyDown:slash.handleKeyDown,
     dispatchTransaction(tr) {
       view.updateState(view.state.apply(tr));
+      slash.update(view,tr);
       if (tr.docChanged) { changed = true; onChange(); }
       toolbar();
     },
@@ -57,11 +63,11 @@ export function editor(onChange, notice) {
       if (!empty || $from.depth !== 1 || $from.parent.type !== nodes.paragraph || $from.parent.content.size ||
           !/^https?:\/\/\S+$/i.test(text || '')) return false;
       const url = webUrl(text);
-      if (!url || !publicUrl(text)) {
+      if (!url || !previewUrl(text)) {
         pasteMessage('제한된 주소는 조회하지 않았습니다. 공개 전 주소를 확인하세요.');
         return false;
       }
-      const node = nodes.card.create({url:url.href, title:url.hostname});
+      const node = nodes.card.create({url:url.href, title:url.hostname,retry:url.origin!==$('studio').dataset.site});
       insertBlock(node);
       completeCard(node);
       return true;
@@ -84,6 +90,7 @@ export function editor(onChange, notice) {
     const {$from,from,to,empty} = state.selection;
     const active = state.storedMarks || $from.marks();
     $('font-color').value = marks.ink.isInSet(active)?.attrs.color || '';
+    $('font-color').parentElement.className='color-tool ink-'+$('font-color').value;
     $('block-style').value = String($from.parent.attrs.level || 0);
     const inTable = isInTable(state);
     $('table-tools').hidden = !inTable;
@@ -132,7 +139,10 @@ export function editor(onChange, notice) {
     view.dispatch(tr.setSelection(TextSelection.create(tr.doc,pos+1)).scrollIntoView());
   }
 
+  let statusTimer;
   function pasteMessage(text) {
+    clearTimeout(statusTimer);
+    if(text)statusTimer=setTimeout(()=>{$('paste-status').hidden=true;},5000);
     $('paste-status').hidden = !text;
     $('paste-status').textContent = text;
   }
@@ -148,11 +158,11 @@ export function editor(onChange, notice) {
       let position;
       view.state.doc.forEach((child,pos) => { if (child === node) position = pos; });
       if (position === undefined) { pasteMessage(''); return; }
-      const attrs = {...node.attrs,...data,title:data.title || node.attrs.title};
+      const attrs = {...node.attrs,...data,retry:false,title:data.title || node.attrs.title};
       view.dispatch(view.state.tr.setNodeMarkup(position,nodes.card,attrs).setMeta('addToHistory',false));
       pasteMessage('링크 카드를 만들었습니다. 두 번 눌러 내용을 수정할 수 있습니다.');
     } catch (error) {
-      if (generation === cycle) pasteMessage(lookupError(error) + ' 카드를 두 번 눌러 수정하세요.');
+      if (generation === cycle) pasteMessage(lookupError(error) + (node.attrs.retry ? ' 발행 시 다시 조회합니다.' : '') + ' 두 번 누르면 직접 수정할 수 있습니다.');
     } finally { pending.delete(node); }
   }
   function lookupError(error) {
@@ -161,7 +171,7 @@ export function editor(onChange, notice) {
   }
 
   const dialog = $('link-dialog');
-  let editingCard, asCard, linkRange, lookupId = 0, lastInput, task;
+  let editingCard, asCard, linkRange, lookupId = 0, lastInput, task, retry = false;
   const edited = new Set();
   function previewImage() {
     const path = cardImage($('link-image').value);
@@ -188,8 +198,8 @@ export function editor(onChange, notice) {
   function autofill(refresh=false) {
     if (!asCard || !dialog.open) return;
     const raw = $('link-url').value.trim();
-    if (!publicUrl(raw)) {
-      $('lookup-state').textContent = '공개 웹 주소만 조회할 수 있습니다.';
+    if (!previewUrl(raw)) {
+      $('lookup-state').textContent = '공개 HTTPS 주소만 조회할 수 있습니다.';
       return;
     }
     const id = ++lookupId;
@@ -198,12 +208,16 @@ export function editor(onChange, notice) {
     if (refresh) edited.clear();
     task = lookup(raw,refresh).then(data => {
       if (lookupId !== id || !dialog.open || $('link-url').value.trim() !== raw) return;
+      retry=false;
       if (!edited.has('link-label')) $('link-label').value = data.title;
       if (!edited.has('link-summary')) $('link-summary').value = data.summary;
       if (!edited.has('link-image')) selectImage(data.image);
       $('lookup-state').textContent = data.image ? '정보를 불러왔습니다.' : '이미지가 없어 글만 표시합니다.';
     }).catch(error => {
-      if (lookupId === id) $('lookup-state').textContent = lookupError(error) + ' 직접 입력하거나 주소만 적용할 수 있습니다.';
+      if (lookupId === id) {
+        retry = previewUrl(raw)?.origin!==$('studio').dataset.site;
+        $('lookup-state').textContent = lookupError(error) + (retry ? ' 주소만 적용하면 발행 시 다시 조회합니다.' : '');
+      }
     }).finally(() => { if (lookupId === id) task = null; });
   }
   for (const id of ['link-label','link-summary','link-image'])
@@ -211,6 +225,7 @@ export function editor(onChange, notice) {
   $('link-url').addEventListener('input', event => {
     stopLookup();
     if (!asCard) return;
+    retry=false;
     if (lastInput && lastInput !== $('link-url').value.trim()) {
       if (!edited.has('link-label')) $('link-label').value = '';
       if (!edited.has('link-summary')) $('link-summary').value = '';
@@ -246,6 +261,7 @@ export function editor(onChange, notice) {
     $('unlink').hidden = card || !doc.rangeHasMark(from,to,marks.link);
     $('link-url').value = attrs.url || mark?.attrs.href || '';
     lastInput = $('link-url').value;
+    retry = !!attrs.retry;
     $('link-label').value = attrs.title || doc.textBetween(from,to,' ');
     if (!editingCard && $('link-label').value) edited.add('link-label');
     $('link-summary').value = attrs.summary || '';
@@ -276,6 +292,7 @@ export function editor(onChange, notice) {
     const {tr} = view.state;
     if (asCard) {
       const attrs = {url:url.href,title,summary:$('link-summary').value.trim(),image:$('link-image').value};
+      attrs.retry = retry && $('dialog-auto').checked && !edited.size && title===url.hostname && !attrs.summary && !attrs.image;
       if (editingCard) view.dispatch(tr.setNodeMarkup(from,nodes.card,attrs));
       else insertBlock(nodes.card.create(attrs));
     } else {
@@ -319,11 +336,13 @@ export function editor(onChange, notice) {
     view.focus();
   };
   function setMode(markdown) {
+    slash.close();
     source = markdown;
     $('paste-options').hidden = source;
     pasteMessage('');
     $('body').hidden = !source;
     $('writing-area').hidden = source;
+    if(source) fitField($('body'));
     $('mode-toggle').textContent = source ? '서식 편집' : 'Markdown 원문';
   }
   function load(body) {
@@ -354,6 +373,7 @@ export function editor(onChange, notice) {
   };
   return {
     load, read,
+    focus(){ if(source)$('body').focus(); else view.focus(); },
     get resolving() { return pending.size > 0; },
     document() { return source ? parser.parse($('body').value) : view.state.doc; },
     selectImage(path) { edited.add('link-image'); selectImage(path); },
