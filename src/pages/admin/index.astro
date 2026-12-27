@@ -100,6 +100,9 @@ const images = readdirSync('public/images').map(file => base + '/images/' + file
           <div id="alt-field" hidden><label for="thumbnail-alt">이미지 설명</label><input id="thumbnail-alt" maxlength="160" placeholder="이미지에 담긴 내용을 설명해 주세요" /></div>
           <details id="preview-box">
             <summary>LinkedIn 공유 미리보기</summary>
+            <label for="share-description">공유용 요약 (선택)</label>
+            <textarea id="share-description" rows="3" maxlength="256" placeholder="비워 두면 한 줄 요약을 사용합니다."></textarea>
+            <p class="small" id="share-length"></p>
             <div class="social-preview">
               <img id="thumbnail-preview" alt="" width="1200" height="630" />
               <div><strong id="preview-title"></strong><span>kimkm1697.github.io</span></div>

@@ -79,6 +79,8 @@ Books는 `/hello-blog/books/`에서 탐색할 수 있습니다. 책 후기 편�
 
 직접 작성하는 경우 `thumbnail`에 `/hello-blog/images/파일명.jpg`를 지정하고 `thumbnailAlt`에 이미지 설명을 넣습니다. 이미지는 `public/images/`에 같은 규격으로 저장하세요. 지정하지 않으면 글 본문에 대표 사진이 표시되지 않으며 공유 시 블로그 기본 이미지가 사용됩니다. 공유 정보는 정적 HTML에 포함되며 배포 후 [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/)에 글 주소를 입력해 확인할 수 있습니다.
 
+‘LinkedIn 공유 미리보기’ 안에 공유용 요약(`shareDescription`)을 따로 쓸 수 있습니다. 비워 두면 목록의 한 줄 요약이 사용됩니다. LinkedIn Post Inspector에서 권하는 길이는 100자 이상입니다.
+
 ‘함께 읽으면 좋은 글’은 게시판, 태그, 글 유형의 일치 여부를 점수로 계산해 최대 세 편까지 표시합니다. 동점은 최신순입니다. 자기 자신, 초안과 날짜별 독서 기록은 제외합니다.
 
 검증은 `npm ci`, `npm test`, `npm run build` 순서로 진행합니다.

@@ -1,6 +1,7 @@
 ---
 title: "Hello Blog"
 description: "GitHub와 Astro로 시작하는 새로운 기록 공간. 첫 번째 글은 AI에게 맡기고, 그다음부터는 직접 써보려 합니다."
+shareDescription: "브런치에 커머스와 프로덕트 이야기를 써 온 Kevin이 GitHub와 Astro로 새 블로그를 열었습니다. 첫 글을 AI와 함께 쓴 이유와 앞으로 일하며 배운 점, 직접 만든 서비스, 책을 읽으며 떠오른 질문을 어떻게 기록할지 소개합니다."
 date: 2026-12-26
 category: journal
 thumbnail: /hello-blog/images/hello-blog.jpg

@@ -30,6 +30,7 @@ const related = post ? allPosts.filter(item => item.id !== post.id)
   .sort((a, b) => relevance(b) - relevance(a)).slice(0, 3) : [];
 const canonical = new URL(post ? postHref(post) : Astro.url.pathname, Astro.site);
 const description = post?.data.description || 'Product, Technology & Business — 프로덕트와 기술, 비즈니스에 대한 기록';
+const shareDescription = post?.data.shareDescription || description;
 const socialImage = new URL(thumbnail(post) || base + '/images/hello-blog.jpg', Astro.site);
 const imageAlt = thumbnail(post) ? post.data.thumbnailAlt || post.data.title : 'Kevin’s Notes · 펼친 노트 위의 풍경';
 const books = allPosts.filter(item => item.data.kind === 'review' && item.data.category === 'reading');
@@ -55,13 +56,14 @@ const nav = [
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content={description} />
+  <meta name="description" content={shareDescription} />
+  {post && <meta name="author" content="Kevin" />}
   <link rel="canonical" href={canonical} />
   <meta property="og:site_name" content="Kevin’s Notes" />
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:type" content={post ? 'article' : 'website'} />
   <meta property="og:title" content={title} />
-  <meta property="og:description" content={description} />
+  <meta property="og:description" content={shareDescription} />
   <meta property="og:url" content={canonical} />
   <meta property="og:image" content={socialImage} />
   <meta property="og:image:alt" content={imageAlt} />
@@ -70,7 +72,7 @@ const nav = [
   {post && <meta property="article:published_time" content={post.data.date.toISOString()} />}
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
-  <meta name="twitter:description" content={description} />
+  <meta name="twitter:description" content={shareDescription} />
   <meta name="twitter:image" content={socialImage} />
   <meta name="twitter:image:alt" content={imageAlt} />
   <meta name="theme-color" content="#173A2C" />

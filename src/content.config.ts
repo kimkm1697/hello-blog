@@ -9,6 +9,7 @@ const posts = defineCollection({
     description: z.string().default(''),
     thumbnail: z.string().optional(),
     thumbnailAlt: z.string().optional(),
+    shareDescription: z.string().optional(),
     date: z.coerce.date(),
     category: z.enum(categoryIds),
     draft: z.boolean().default(false),

@@ -33,7 +33,7 @@ function validDoc(doc) {
     && typeof doc.meta.title==='string' && typeof doc.meta.date==='string'
     && /^\d{4}-\d{2}-\d{2}$/.test(doc.meta.date) && allowedIds.includes(doc.meta.category)
     && Array.isArray(doc.meta.tags) && doc.meta.tags.every(t=>typeof t==='string')
-    && ['description','thumbnail','thumbnailAlt','bookTitle','bookAuthor','bookGenre','bookCover','parent','progress'].every(k=>doc.meta[k]===undefined||typeof doc.meta[k]==='string')
+    && ['description','shareDescription','thumbnail','thumbnailAlt','bookTitle','bookAuthor','bookGenre','bookCover','parent','progress'].every(k=>doc.meta[k]===undefined||typeof doc.meta[k]==='string')
     && typeof doc.body==='string' && (doc.sha===null || /^[0-9a-f]{40}$/i.test(doc.sha));
 }
 function loadDrafts() {
@@ -61,7 +61,7 @@ function status() {
   $('import').disabled=busy;
   for(const id of ['title','date','book-title','book-author','book-genre','book-cover','parent','progress','description','tags','body']) $(id).disabled=busy;
   $('category').disabled=busy||current?.meta.kind!=='article';
-  for (const id of ['thumbnail-file','thumbnail-alt','thumbnail-clear']) $(id).disabled=busy;
+  for (const id of ['thumbnail-file','thumbnail-alt','thumbnail-clear','share-description']) $(id).disabled=busy;
   $('thumbnail-upload').disabled=$('card-file').disabled=!token||busy;
   $('card-upload-label').classList.toggle('disabled',!token||busy);
   writing.lock(busy);
@@ -147,6 +147,7 @@ function open(doc) {
   $('doc-kind').textContent=kinds[kind];
   $('title').value=m.title||'';$('date').value=m.date||today();$('description').value=m.description||'';
   $('tags').value=(m.tags||[]).join(', ');writing.load(current.body||'');hero.open(m);
+  $('share-description').value=m.shareDescription||'';
   $('book-title').value=m.bookTitle||'';$('book-author').value=m.bookAuthor||'';$('progress').value=m.progress||'';
   $('book-genre').value=allowedBookGenres.includes(m.bookGenre)?m.bookGenre:'other';$('book-cover').value=m.bookCover||'';
   $('book-extra').hidden=kind!=='review';$('book-fields').hidden=kind!=='review';$('log-fields').hidden=kind!=='reading-log';
@@ -161,7 +162,9 @@ function open(doc) {
 function updateEditor() {
   $('editor-title').textContent=$('title').value.trim()||'제목 없는 글';
   $('preview-title').textContent=$('editor-title').textContent;
-  $('preview-summary').textContent=$('description').value.trim()||'Product, Technology & Business — 프로덕트와 기술, 비즈니스에 대한 기록';
+  const summary=$('share-description').value.trim()||$('description').value.trim()||'Product, Technology & Business — 프로덕트와 기술, 비즈니스에 대한 기록';
+  $('preview-summary').textContent=summary;
+  $('share-length').textContent='공유 요약 '+Array.from(summary).length+'자 · LinkedIn 권장 100자 이상';
   const local=drafts.some(d=>d.id===current.id);
   $('doc-state').textContent=dirty?'저장되지 않음':local?'로컬 초안':current.sha?'저장소 문서':'미저장';
   $('discard').hidden=!local;
@@ -173,6 +176,9 @@ function collect() {
   if(kind==='review'){meta.bookTitle=$('book-title').value.trim();meta.bookAuthor=$('book-author').value.trim();meta.bookGenre=$('book-genre').value;const cover=$('book-cover').value.trim();if(cover)meta.bookCover=cover;}
   if(kind==='reading-log'){meta.parent=$('parent').value;meta.progress=$('progress').value.trim();}
   hero.collect(meta);
+  const share=$('share-description').value.trim();
+  if(kind!=='reading-log'&&share)meta.shareDescription=share;
+  else delete meta.shareDescription;
   return {id:current.id,sha:current.sha,meta,body:writing.read()};
 }
 function validate(doc,publishing=false) {
