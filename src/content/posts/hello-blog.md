@@ -4,6 +4,7 @@ description: "GitHub와 Astro로 시작하는 새로운 기록 공간. 첫 번�
 date: 2026-12-26
 category: journal
 tags: [Blog, Astro, AI]
+thumbnail: /hello-blog/images/hello-blog-share.png
 ---
 
 깃허브 블로그를 시작합니다.
@@ -34,7 +35,7 @@ GitHub는 글과 코드, 이미지의 변경 이력을 관리하는 저장소로
 
 > 좋은 글을 쓰는 것만큼, 생각이 바뀌는 과정을 기록하는 것도 중요하다고 생각합니다.
 
-글은 **Markdown**으로 작성합니다. 중요한 문장은 굵게, 생각을 덧붙일 때는 *기울임 글씨*를 활용하고, 필요한 경우 다음과 같이 표로 정리합니다.
+글은 **Markdown**으로 작성합니다. 중요한 문장은 굵게, 생각을 덧붙일 때는 *기울임 글씨*를 활용하고, <u>기억하고 싶은 부분에는 밑줄</u>을 더합니다. <span data-ink="green">핵심 내용은 녹색으로 강조</span>하고, 필요한 경우 다음과 같이 표로 정리합니다.
 
 | 도구 | 역할 |
 | --- | --- |
@@ -64,4 +65,6 @@ GitHub는 글과 코드, 이미지의 변경 이력을 관리하는 저장소로
 
 *이 글은 블로그 운영자의 요청에 따라 AI가 작성한 첫 번째 글입니다.*
 
-[브런치에서 이전에 쓴 글 보기](https://brunch.co.kr/@kkmd) · [Astro 공식 문서](https://docs.astro.build/)
+[브런치에서 이전에 쓴 글 보기](https://brunch.co.kr/@kkmd "card:커머스와 비즈니스, 프로덕트에 관해 이전에 기록한 글들")
+
+[Astro 공식 문서](https://docs.astro.build/ "card:콘텐츠 중심 웹사이트를 만들기 위한 Astro 공식 가이드")
