@@ -16,6 +16,7 @@ const posts = defineCollection({
     bookAuthor: z.string().optional(),
     bookGenre: z.enum(bookGenreIds).default('other'),
     bookCover: z.string().optional(),
+    thumbnail: z.string().optional(),
     parent: z.string().optional(),
     progress: z.string().optional(),
   }),
