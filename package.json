@@ -9,6 +9,11 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-image": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
+    "@tiptap/markdown": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
     "astro": "5.13.0",
     "yaml": "2.8.1"
   }
