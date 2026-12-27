@@ -1,11 +1,17 @@
 ---
 import { categories, bookGenres } from '../../lib/categories';
+import { getCollection } from 'astro:content';
 import { readdirSync } from 'node:fs';
 import { colors, localImage } from '../../lib/format';
 import '../../styles/cards.css';
 import '../../styles/studio.css';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const images = readdirSync('public/images').map(file => base + '/images/' + file).filter(localImage);
+const publicPosts = (await getCollection('posts', ({data}) => !data.draft && data.kind !== 'reading-log'))
+  .map(({id, data}) => ({
+    path:base+'/posts/'+id, title:data.title, description:data.description || data.shareDescription,
+    image:{url:data.thumbnail || data.bookCover || base+'/images/hello-blog.jpg'}
+  }));
 ---
 <!doctype html>
 <html lang="ko">
@@ -14,7 +20,7 @@ const images = readdirSync('public/images').map(file => base + '/images/' + file
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.github.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.github.com https://api.microlink.io; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Writing Studio | Kevin’s Notes</title>
 </head>
 <body>
@@ -23,7 +29,7 @@ const images = readdirSync('public/images').map(file => base + '/images/' + file
   <span class="studio">Writing Studio</span>
   <a class="site" href={base + '/'} target="_blank" rel="noopener">블로그 보기 ↗</a>
 </div></header>
-<main class="wrap" id="studio" data-base={base}>
+<main class="wrap" id="studio" data-base={base} data-site={Astro.site?.origin} data-posts={JSON.stringify(publicPosts)}>
   <section class="connection">
     <div><h1>글과 독서 기록</h1><p>작성하고, 정리하고, 공개할 때 발행하세요.</p></div>
     <div class="auth">
@@ -111,7 +117,17 @@ const images = readdirSync('public/images').map(file => base + '/images/' + file
             <p class="small">공유 요약 · <span id="preview-summary"></span></p>
           </details>
         </section>
-        <div class="field-title"><strong>본문</strong><button type="button" class="text-button" id="mode-toggle">Markdown 원문</button></div>
+        <div class="field-title body-tools">
+          <strong>본문</strong>
+          <span class="small" id="reading-stats"></span>
+          <button type="button" class="text-button" id="mode-toggle">Markdown 원문</button>
+          <button type="button" class="secondary" id="preview-open">미리보기</button>
+        </div>
+        <div id="paste-options">
+          <label><input type="checkbox" id="auto-card" checked /> 빈 줄에 URL 붙여넣어 카드 만들기</label>
+          <span class="small">외부 주소는 Microlink로 조회합니다. 비공개 링크는 자동 조회를 꺼 주세요.</span>
+        </div>
+        <p id="paste-status" role="status" hidden></p>
         <div id="writing-area">
           <div class="toolbar" role="group" aria-label="편집 도구">
             <select id="block-style" aria-label="제목 스타일">
@@ -145,9 +161,14 @@ const images = readdirSync('public/images').map(file => base + '/images/' + file
           <div id="rich-body"></div>
         </div>
         <textarea id="body" rows="16" aria-label="Markdown 원문" hidden></textarea>
+        <div class="draft-info">
+          <span class="small" id="save-state" role="status">이 브라우저에 초안이 자동 저장됩니다.</span>
+          <button type="button" id="history-open" class="text-button" disabled>이전 버전</button>
+        </div>
         <p class="small">사진 업로드는 GitHub 연결 후 가능합니다. 업로드한 이미지는 글 발행 전에도 공개 저장소에 보관됩니다.</p>
         <div class="actions">
           <button type="button" class="secondary" id="local-save">로컬 초안 저장</button>
+          <button type="button" class="secondary" id="download-md">Markdown 다운로드</button>
           <button type="submit" id="publish" disabled>GitHub에 발행</button>
           <button type="button" class="danger text-button" id="discard" hidden>로컬 초안 삭제</button>
         </div>
@@ -160,6 +181,14 @@ const images = readdirSync('public/images').map(file => base + '/images/' + file
   <form id="link-form">
     <h2 id="dialog-heading">링크 카드</h2>
     <label for="link-url">웹 주소</label><input type="url" id="link-url" required placeholder="https://" />
+    <div id="lookup-options">
+      <div class="field-title">
+        <label><input type="checkbox" id="dialog-auto" checked /> 주소 붙여넣을 때 자동 조회</label>
+        <button type="button" id="lookup" class="text-button">정보 불러오기</button>
+      </div>
+      <p class="small">외부 공개 주소는 Microlink로 전송합니다. 불러온 항목도 직접 고칠 수 있습니다.</p>
+      <p class="small" id="lookup-state" role="status"></p>
+    </div>
     <label for="link-label">제목</label><input id="link-label" maxlength="180" placeholder="비워 두면 도메인이 표시됩니다" />
     <div id="card-options">
       <label for="link-summary">한 줄 설명</label><input id="link-summary" maxlength="250" />
@@ -176,6 +205,30 @@ const images = readdirSync('public/images').map(file => base + '/images/' + file
       <button type="button" id="unlink" class="text-button danger" hidden>링크 해제</button>
     </div>
   </form>
+</dialog>
+<dialog id="reader" class="studio-dialog" aria-label="발행 전 미리보기">
+  <div class="dialog-top">
+    <strong>미리보기</strong>
+    <div class="size-choice">
+      <button type="button" data-size="desktop" aria-pressed="true">PC</button>
+      <button type="button" data-size="mobile" aria-pressed="false">모바일</button>
+    </div>
+    <button type="button" class="secondary" id="preview-close">닫기</button>
+  </div>
+  <div class="reader-scroll">
+    <article id="reader-sheet">
+      <h1 id="reader-title"></h1>
+      <div id="reader-byline"></div>
+      <img id="reader-hero" alt="" hidden />
+      <div id="reader-copy" class="prose"></div>
+      <p class="small" id="reader-tags"></p>
+    </article>
+  </div>
+</dialog>
+<dialog id="history" class="studio-dialog" aria-labelledby="history-title">
+  <div class="dialog-top"><strong id="history-title">이전 버전</strong><button type="button" class="secondary" id="history-close">닫기</button></div>
+  <p class="small">복원하면 현재 초안도 이력에 남습니다. 발행한 글은 그대로 유지됩니다.</p>
+  <div id="versions"></div>
 </dialog>
 <script>
   import '../../lib/admin';

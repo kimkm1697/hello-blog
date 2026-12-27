@@ -62,6 +62,8 @@ export function thumbnail(base, onChange, lock, upload) {
   };
   $('thumbnail-upload').onclick = () => upload(pending,'thumbnail');
   return {
+    get pending() {return !!pending;},
+    preview() {return active ? preview || uploaded.get(path) || path : '';},
     open(meta) {
       resetPending();
       active = meta.kind !== 'reading-log';
@@ -78,8 +80,8 @@ export function thumbnail(base, onChange, lock, upload) {
       show();
       onChange();
     },
-    collect(meta) {
-      if (pending) throw new Error('선택한 대표 이미지를 먼저 업로드하거나 선택을 취소하세요.');
+    collect(meta, publishing=false) {
+      if (pending && publishing) throw new Error('선택한 대표 이미지를 먼저 업로드하거나 선택을 취소하세요.');
       delete meta.thumbnail;
       delete meta.thumbnailAlt;
       if (active && path) {

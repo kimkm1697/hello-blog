@@ -3,6 +3,8 @@ import { categories, bookGenres } from './categories';
 import { editor } from './editor';
 import { thumbnail } from './thumbnail';
 import { tags, localImage } from './format';
+import { readingStats, withHistory } from './drafts';
+import { setupReader } from './reader';
 const $ = id => document.getElementById(id);
 const repo = '/repos/kimkm1697/hello-blog';
 const folder = 'src/content/posts';
@@ -14,9 +16,16 @@ const allowedIds = categories.map(c=>c.id);
 const allowedBookGenres = bookGenres.map(g=>g.id);
 const slugPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,179}$/;
 let token = '', remote = [], drafts = [], current, busy = false, dirty = false;
-function markDirty() {dirty=true;updateEditor();}
+let saveTimer, countTimer, storageConflict = false;
+function markDirty() {
+  dirty=true;
+  updateEditor();
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>saveDraft(false),1200);
+}
 const writing = editor(markDirty,notice);
 const hero = thumbnail(base,markDirty,lock,upload);
+setupReader(writing,hero,notice);
 
 function notice(message, error=false) {
   const el=$('notice'); el.hidden=false; el.textContent=message; el.classList.toggle('error',error);
@@ -34,7 +43,10 @@ function validDoc(doc) {
     && /^\d{4}-\d{2}-\d{2}$/.test(doc.meta.date) && allowedIds.includes(doc.meta.category)
     && Array.isArray(doc.meta.tags) && doc.meta.tags.every(t=>typeof t==='string')
     && ['description','shareDescription','thumbnail','thumbnailAlt','bookTitle','bookAuthor','bookGenre','bookCover','parent','progress'].every(k=>doc.meta[k]===undefined||typeof doc.meta[k]==='string')
-    && typeof doc.body==='string' && (doc.sha===null || /^[0-9a-f]{40}$/i.test(doc.sha));
+    && typeof doc.body==='string' && (doc.sha===null || /^[0-9a-f]{40}$/i.test(doc.sha))
+    && (!doc.versions || (Array.isArray(doc.versions) && doc.versions.length<=10 && doc.versions.every(v=>
+      Number.isFinite(v?.savedAt) && v.meta?.kind===doc.meta.kind &&
+      validDoc({id:doc.id,sha:doc.sha,meta:v.meta,body:v.body}))));
 }
 function loadDrafts() {
   try {const raw=JSON.parse(localStorage.getItem(storageKey)||'[]');drafts=Array.isArray(raw)?raw.filter(validDoc):[];}
@@ -57,6 +69,9 @@ function status() {
   $('connect').disabled=busy;
   $('disconnect').disabled=busy;
   $('local-save').disabled=busy;
+  $('preview-open').disabled=busy;
+  $('download-md').disabled=busy;
+  $('history-open').disabled=busy || !drafts.find(d=>d.id===current?.id)?.versions?.length;
   $('discard').disabled=busy;
   $('import').disabled=busy;
   for(const id of ['title','date','book-title','book-author','book-genre','book-cover','parent','progress','description','tags','body']) $(id).disabled=busy;
@@ -137,11 +152,18 @@ function renderDocuments() {
     const button=document.createElement('button');button.type='button';button.className='doc'+(current?.id===d.id?' active':'');button.disabled=busy;
     const title=document.createElement('span');title.textContent=d.meta.title||'제목 없는 글';
     const sub=document.createElement('small');sub.textContent=kinds[d.meta.kind]+' · '+d.meta.date+' · '+(d.origin==='local'?'로컬 초안':d.meta.draft?'저장소 초안(공개 원본)':'발행됨');
-    button.append(title,sub);button.addEventListener('click',()=>{if(canNavigate())open(d)});list.append(button);
+    button.append(title,sub);button.addEventListener('click',()=>{if(canNavigate())open(drafts.find(row=>row.id===d.id)||d)});list.append(button);
   }
 }
-function canNavigate(){return !dirty||confirm('아직 저장하지 않은 변경 사항이 있습니다. 이동할까요?');}
+function canNavigate(){
+  if(dirty && !saveDraft(false) && !confirm('초안을 저장할 수 없습니다. 변경 사항을 두고 이동할까요?'))return false;
+  if(hero.pending && !confirm('아직 업로드하지 않은 대표 이미지 선택이 사라집니다. 이동할까요?'))return false;
+  if(writing.resolving && !confirm('링크 조회가 끝나기 전입니다. 주소만 남기고 이동할까요?'))return false;
+  return true;
+}
 function open(doc) {
+  clearTimeout(saveTimer);
+  storageConflict=false;
   current=structuredClone(doc);
   const m=current.meta; const kind=m.kind;
   $('doc-kind').textContent=kinds[kind];
@@ -158,8 +180,18 @@ function open(doc) {
   $('book-title').required=kind==='review';$('parent').required=kind==='reading-log';
   renderParents(m.parent);
   dirty=false;updateEditor();renderDocuments();status();
+  $('reading-stats').textContent='';
+  $('save-state').textContent=doc.savedAt ? '로컬 초안 · '+timeLabel(doc.savedAt) : '이 브라우저에 초안이 자동 저장됩니다.';
+}
+function timeLabel(value) {
+  return new Date(value).toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 }
 function updateEditor() {
+  clearTimeout(countTimer);
+  countTimer=setTimeout(()=>{
+    try { $('reading-stats').textContent=readingStats(writing.document()); }
+    catch { $('reading-stats').textContent=''; }
+  },180);
   $('editor-title').textContent=$('title').value.trim()||'제목 없는 글';
   $('preview-title').textContent=$('editor-title').textContent;
   const summary=$('share-description').value.trim()||$('description').value.trim()||'Product, Technology & Business — 프로덕트와 기술, 비즈니스에 대한 기록';
@@ -168,14 +200,15 @@ function updateEditor() {
   const local=drafts.some(d=>d.id===current.id);
   $('doc-state').textContent=dirty?'저장되지 않음':local?'로컬 초안':current.sha?'저장소 문서':'미저장';
   $('discard').hidden=!local;
+  if(dirty)$('save-state').textContent='변경 사항 저장 대기 중';
 }
-function collect() {
+function collect(publishing=false) {
   const kind=current.meta.kind;
   const meta={...current.meta,title:$('title').value.trim(),date:$('date').value,description:$('description').value.trim(),category:kind==='article'?$('category').value:'reading',tags:$('tags').value.split(',').map(s=>s.trim()).filter(Boolean),kind};
   delete meta.bookTitle;delete meta.bookAuthor;delete meta.bookGenre;delete meta.bookCover;delete meta.progress;delete meta.parent;
   if(kind==='review'){meta.bookTitle=$('book-title').value.trim();meta.bookAuthor=$('book-author').value.trim();meta.bookGenre=$('book-genre').value;const cover=$('book-cover').value.trim();if(cover)meta.bookCover=cover;}
   if(kind==='reading-log'){meta.parent=$('parent').value;meta.progress=$('progress').value.trim();}
-  hero.collect(meta);
+  hero.collect(meta,publishing);
   const share=$('share-description').value.trim();
   if(kind!=='reading-log'&&share)meta.shareDescription=share;
   else delete meta.shareDescription;
@@ -194,9 +227,29 @@ function validate(doc,publishing=false) {
   const html=doc.body.match(/(?<!\\)<\/?[A-Za-z][\w-]*(?:\s[^>]*)?\/?>/g)||[];
   if(publishing && html.some(tag=>!tags.has(tag)))throw new Error('편집기에서 지원하는 서식 외에 직접 작성한 HTML 태그는 발행할 수 없습니다.');
 }
+function saveDraft(manual) {
+  clearTimeout(saveTimer);
+  if(!dirty && !manual)return true;
+  try {
+    if(storageConflict)throw Error('다른 탭이 이 초안을 변경했습니다. Markdown을 내려받고 문서를 다시 열어 주세요.');
+    const doc=collect();
+    if(!validDoc(doc))throw Error('작성일 등 입력을 확인하세요.');
+    const previous=drafts.find(d=>d.id===doc.id) || (current.sha ? current : null);
+    const saved=withHistory(doc,previous,manual);
+    persist([...drafts.filter(d=>d.id!==doc.id),saved]);
+    dirty=false;
+    updateEditor();
+    renderDocuments();
+    $('history-open').disabled=busy||!saved.versions.length;
+    $('save-state').textContent=(manual?'로컬 저장':'자동 저장')+' · '+timeLabel(saved.savedAt)+(hero.pending?' · 미업로드 이미지 제외':'');
+    return true;
+  } catch(e) {
+    $('save-state').textContent=e.name==='QuotaExceededError'?'저장 공간이 부족합니다. Markdown을 내려받으세요.':e.message||'로컬 저장 실패';
+    return false;
+  }
+}
 function saveLocal() {
-  try {const doc=collect();validate(doc);persist([...drafts.filter(d=>d.id!==doc.id),doc]);open(doc);notice('이 브라우저에 초안을 저장했습니다. 공개되지 않으며 다른 기기와 자동 동기화되지 않습니다.');}
-  catch(e){notice(e.message||'로컬 저장 실패',true);}
+  if(saveDraft(true))notice('이 브라우저에 초안을 저장했습니다. 공개되지 않으며 다른 기기와 자동 동기화되지 않습니다.');
 }
 async function connect() {
   if(busy)return;
@@ -214,7 +267,9 @@ async function connect() {
 async function publish(event) {
   event.preventDefault();if(!token||busy)return;
   try {
-    const doc=collect();validate(doc,true);
+    if(writing.resolving)throw Error('링크 정보를 불러온 후 발행하세요.');
+    if(storageConflict)throw Error('다른 탭의 변경이 있습니다. Markdown을 백업하고 최신 문서를 열어 주세요.');
+    const doc=collect(true);validate(doc,true);
     if(!confirm('“'+doc.meta.title+'”을 공개 GitHub 저장소에 반영할까요? 원문과 변경 이력도 공개됩니다.'))return;
     lock(true);
     const body={message:'Publish: '+doc.meta.title.slice(0,80),content:textTo64(serialize(doc)),branch};
@@ -246,6 +301,7 @@ async function upload(file,mode='body') {
   }catch(e){error(e.message||'사진 업로드 실패');}finally{lock(false);}
 }
 function exportBackup(){
+  if(dirty&&!saveDraft(false))return;
   const blob=new Blob([JSON.stringify({version:1,drafts},null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='kevins-notes-drafts-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -265,7 +321,7 @@ $('disconnect').addEventListener('click',()=>{token='';remote=[];$('token').valu
 $('refresh').addEventListener('click',async()=>{lock(true);try{const errors=await refresh();if(!errors)notice('저장소의 최신 목록을 불러왔습니다. 편집 중인 문서는 그대로 유지됩니다.');}catch(e){notice(e.message,true);}finally{lock(false);}});
 $('filter').addEventListener('change',renderDocuments);
 document.querySelectorAll('[data-new]').forEach(btn=>btn.addEventListener('click',()=>{if(canNavigate())open(defaultDoc(btn.dataset.new));}));
-$('editor-form').addEventListener('input',e=>{if(e.target.type!=='file'&&!e.target.closest('#writing-area'))markDirty();});
+$('editor-form').addEventListener('input',e=>{if(e.target.type!=='file'&&e.target.id!=='auto-card'&&!e.target.closest('#writing-area'))markDirty();});
 $('editor-form').addEventListener('submit',publish);
 $('local-save').addEventListener('click',saveLocal);
 $('discard').addEventListener('click',()=>{if(confirm('이 브라우저의 초안만 삭제할까요? 이미 공개된 글은 삭제하지 않습니다.')){try {persist(drafts.filter(d=>d.id!==current.id));const r=remote.find(d=>d.id===current.id);open(r||defaultDoc());notice('로컬 초안을 삭제했습니다.');}catch(e){notice(e.message,true);}}});
@@ -274,5 +330,65 @@ $('cover-image').addEventListener('change',e=>{const file=e.target.files[0];e.ta
 $('card-file').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';upload(file,'card');});
 $('export').addEventListener('click',exportBackup);
 $('import').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';importBackup(file);});
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{
+  if((dirty&&!saveDraft(false))||hero.pending||writing.resolving){e.preventDefault();e.returnValue='';}
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&dirty)saveDraft(false);
+});
+window.addEventListener('storage',event=>{
+  if(event.key!==storageKey&&event.key!==null)return;
+  const prior=drafts.find(d=>d.id===current.id);
+  loadDrafts();
+  const next=drafts.find(d=>d.id===current.id);
+  if(JSON.stringify(prior)!==JSON.stringify(next)){
+    storageConflict=true;
+    notice('다른 탭에서 현재 문서를 변경했습니다. 편집 내용을 Markdown으로 내려받고 최신 문서를 다시 여세요.',true);
+  }
+  renderDocuments();
+});
+window.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&!document.querySelector('dialog[open]')){
+    event.preventDefault();
+    if(!busy)saveLocal();
+  }
+});
+$('download-md').onclick=()=>{
+  const doc=collect();
+  const markdown='---\n'+stringify({...doc.meta,draft:true},{lineWidth:0})+'---\n\n'+doc.body+'\n';
+  const url=URL.createObjectURL(new Blob([markdown],{type:'text/markdown;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;link.download=doc.id+'.md';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('history-close').onclick=()=>$('history').close();
+$('history-open').onclick=()=>{
+  if((dirty&&!saveDraft(true))||storageConflict)return;
+  const doc=drafts.find(d=>d.id===current.id);
+  if(!doc?.versions?.length)return;
+  $('versions').replaceChildren();
+  for (const snapshot of doc.versions){
+    const row=document.createElement('section');
+    const title=document.createElement('strong'), time=document.createElement('time');
+    const text=document.createElement('pre'), restore=document.createElement('button');
+    title.textContent=snapshot.meta.title||'제목 없는 글';
+    time.textContent=timeLabel(snapshot.savedAt);
+    text.textContent=snapshot.body||'본문 없음';
+    restore.type='button';restore.textContent='이 버전 복원';
+    restore.onclick=()=>{
+      if(storageConflict||!confirm('이전 버전을 로컬 초안으로 복원할까요? 현재 초안도 이력에 남습니다.'))return;
+      if(hero.pending&&!confirm('업로드하지 않은 대표 이미지 선택이 사라집니다. 복원할까요?'))return;
+      const restored=withHistory({id:doc.id,sha:doc.sha,meta:snapshot.meta,body:snapshot.body},doc,true);
+      try {
+        persist([...drafts.filter(d=>d.id!==doc.id),restored]);
+        $('history').close();
+        open(restored);
+        notice('이전 버전을 로컬 초안에 복원했습니다. 공개된 글은 그대로입니다.');
+      }catch { $('history').close();notice('저장 공간을 확인하세요. 복원하지 못했습니다.',true); }
+    };
+    row.append(title,time,text,restore);
+    $('versions').append(row);
+  }
+  $('history').showModal();
+};
 loadDrafts();open(defaultDoc());

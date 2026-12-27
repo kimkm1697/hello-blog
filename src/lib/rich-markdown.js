@@ -2,7 +2,7 @@ import MarkdownIt from 'markdown-it';
 import { Schema } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
 import { schema as common, MarkdownParser, MarkdownSerializer, defaultMarkdownParser, defaultMarkdownSerializer } from 'prosemirror-markdown';
-import { tags, colors, localImage, cardPrefix, webUrl } from './format.js';
+import { tags, colors, cardImage, cardPrefix, webUrl } from './format.js';
 
 const card = {
   group:'block', atom:true, draggable:true,
@@ -12,7 +12,8 @@ const card = {
     if (attrs.summary) copy.push(['span', {class:'card-summary'}, attrs.summary]);
     copy.push(['span', {class:'card-domain'}, webUrl(attrs.url)?.hostname + ' ↗']);
     const dom = ['div', {class:'link-card', title:'두 번 눌러 링크 카드 수정'}, copy];
-    if (localImage(attrs.image)) dom.push(['img', {src:attrs.image, alt:''}]);
+    const src = cardImage(attrs.image);
+    if (src) dom.push(['img', {src, alt:'',referrerpolicy:'no-referrer'}]);
     return dom;
   }
 };
@@ -53,11 +54,11 @@ function readCard(children) {
   const title = open.attrGet('title');
   const url = webUrl(open.attrGet('href'));
   const image = children.length === 4 ? children[2].attrGet('src') : '';
-  if (!url || !title?.startsWith(cardPrefix) || (image && !localImage(image))) return;
-  return {url:url.href,title:label.content,summary:title.slice(cardPrefix.length),image};
+  if (!url || !title?.startsWith(cardPrefix)) return;
+  return {url:url.href,title:label.content,summary:title.slice(cardPrefix.length),image:cardImage(image)};
 }
 
-md.core.ruler.after('inline', 'studio-blocks', state => {
+md.core.ruler.after('text_join', 'studio-blocks', state => {
   const result = [];
   const tokens = state.tokens;
   for (let i = 0; i < tokens.length; i++) {
@@ -92,7 +93,8 @@ export const serializer = new MarkdownSerializer({
   ...base.nodes,
   card(state,node) {
     const {title, image, url, summary} = node.attrs;
-    const thumb = localImage(image) ? '![](' + image + ')' : '';
+    const src = cardImage(image);
+    const thumb = src ? '![](' + src + ')' : '';
     const href = webUrl(url).href.replace(/\(/g,'%28').replace(/\)/g,'%29');
     const description = summary.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
     state.write('[' + state.esc(title) + thumb + '](' + href + ' "' + cardPrefix + description + '")');

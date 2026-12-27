@@ -244,6 +244,10 @@ const nav = [
   </main>
   <footer class="site-footer"><div class="shell footer"><a class="footer-wordmark" href={href()}>Kevin’s Notes.</a><span>Product · Technology · Business</span><a href={href('about')}>About</a></div></footer>
   <script>
+    for (const img of document.querySelectorAll<HTMLImageElement>('.link-card img')) {
+      img.addEventListener('error', () => { img.hidden = true; });
+      if (img.complete && !img.naturalWidth) img.hidden = true;
+    }
     const copy = document.querySelector<HTMLButtonElement>('[data-copy-link]');
     copy?.addEventListener('click', async () => {
       const url = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href;
