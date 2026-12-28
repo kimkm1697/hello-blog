@@ -232,18 +232,23 @@ async function service(request: Request) {
 	if (!token) {
 		return fail("session", 401);
 	}
+	const checkingSession = url.pathname === "/session" && request.method === "GET";
 	if (
+		checkingSession ||
 		url.pathname === "/drafts" ||
 		url.pathname.startsWith("/drafts/") ||
 		url.pathname.startsWith("/media/")
 	) {
-		// A revoked GitHub token must not retain access to the draft store, even with an unexpired ticket.
+		// Confirm that the GitHub token behind the Studio session is still valid.
 		const check = await github("/user", token);
 		if (!check.ok) {
 			return fail("verify", check.status === 401 ? 401 : 503);
 		}
 		if ((await check.json<{ id: number }>()).id !== owner) {
 			return fail("owner", 403);
+		}
+		if (checkingSession) {
+			return new Response(null, { status: 204, headers: cors });
 		}
 		return privateFiles(request, url);
 	}

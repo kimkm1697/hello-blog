@@ -37,6 +37,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 	const token = "mock-access";
 	let id = 1;
 	let count = 1;
+	let revoked = false;
 	let forwarded: unknown;
 	const gitWrites: Array<string> = [];
 	const testEnv = {
@@ -56,6 +57,9 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		if (url.pathname === "/login/oauth/access_token") {
 			response = { access_token: token, expires_in: 28_800 };
 		} else if (url.pathname === "/user") {
+			if (revoked) {
+				return Promise.resolve(new Response(null, { status: 401 }));
+			}
 			response = { id };
 		} else if (url.pathname === "/user/installations") {
 			response = {
@@ -78,6 +82,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		} else if (url.pathname === path + "src/content/posts/new.md") {
 			return Promise.resolve(new Response(null, { status: 404 }));
 		} else if (url.pathname === "/applications/unit/token") {
+			revoked = true;
 			response = {};
 		} else if (url.pathname === path + "src/content/posts/post.md" && opts?.method === "PUT") {
 			forwarded = JSON.parse(String(opts.body));
@@ -106,10 +111,16 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		const data = await signed.json<{ ticket: string }>();
 		expect(JSON.stringify(data)).not.toContain(token);
 		const headers = { origin, Authorization: "Bearer " + data.ticket };
+		const statusUrl = "https://example.com/session";
+		const verified = await worker.fetch(new Request(statusUrl, { headers }));
+		expect(verified.status).toBe(204);
+		expect(await verified.text()).toBe("");
+		expect((await worker.fetch(new Request(statusUrl, { headers: { origin } }))).status).toBe(401);
 		const index = await worker.fetch(new Request("https://example.com/drafts", { headers }));
 		expect(index.status).toBe(200);
 		expect(index.headers.get("Cache-Control")).toContain("no-store");
 		id = 1;
+		expect((await worker.fetch(new Request(statusUrl, { headers }))).status).toBe(403);
 		expect(
 			(await worker.fetch(new Request("https://example.com/drafts", { headers }))).status,
 		).toBe(403);
@@ -183,6 +194,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		);
 		expect(await ended.json()).toEqual({ ok: true });
 		expect(mock.mock.lastCall?.[1]?.method).toBe("DELETE");
+		expect((await worker.fetch(new Request(statusUrl, { headers }))).status).toBe(401);
 	} finally {
 		mock.mockRestore();
 		Object.assign(env, old);

@@ -1,5 +1,5 @@
 ---
-import { PanelLeft, ArrowUpRight, ChevronDown, Eye, X, Maximize, Minimize, MoreHorizontal, Keyboard, Image as Photo, Undo2, Redo2, Link2, SquareArrowOutUpRight, Table2, List, ListOrdered, TextQuote, Bold, Italic, Underline, Baseline, History, FileDown, Save, BookOpen, NotebookPen, FilePlus2, Search, ArrowRight, Heading1, Heading2, Heading3 } from '@lucide/astro';
+import { PanelLeft, ChevronDown, Eye, X, Maximize, Minimize, MoreHorizontal, Keyboard, Image as Photo, Undo2, Redo2, Link2, SquareArrowOutUpRight, Table2, List, ListOrdered, TextQuote, Bold, Italic, Underline, Baseline, History, FileDown, Save, BookOpen, NotebookPen, FilePlus2, Search, ArrowRight, Heading1, Heading2, Heading3 } from '@lucide/astro';
 import { categories, bookGenres } from '../../lib/categories';
 import { getCollection } from 'astro:content';
 import { readdirSync } from 'node:fs';
@@ -33,7 +33,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
 <header class="studio-nav">
   <nav aria-label="글쓰기 메뉴">
     <button id="library-open" class="icon" aria-label="내 문서" title="내 문서"><PanelLeft/></button>
-    <a class="wordmark" href={base + '/'} target="_blank" rel="noopener" title="블로그 보기">Kevin’s Notes<span>.</span></a>
+    <a class="wordmark" href={base + '/'} title="블로그 보기">Kevin’s Notes<span>.</span></a>
     <span class="path-sep">/</span><span id="doc-kind">새 글</span>
     <div class="spacer"></div>
     <span id="save-state" role="status"></span>
@@ -46,7 +46,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
 <main id="studio" data-base={base} data-site={Astro.site?.origin} data-posts={JSON.stringify(publicPosts)}>
   <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
   <dialog class="drawer left" id="library" aria-label="내 문서">
-    <div class="drawer-heading"><a href={base + '/'} target="_blank" rel="noopener">Kevin’s Notes <ArrowUpRight/></a><button class="icon" data-close aria-label="닫기"><X/></button></div>
+    <div class="drawer-heading"><a href={base + '/'} title="블로그 보기">Kevin’s Notes</a><button class="icon" data-close aria-label="닫기"><X/></button></div>
     <section class="drawer-content">
       <div class="side-head"><h2>내 문서</h2><button type="button" id="refresh" class="text-button" disabled>새로고침</button></div>
       <p class="sync-line" id="sync-line" role="status" hidden></p>

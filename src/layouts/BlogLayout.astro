@@ -251,7 +251,7 @@ const nav = [
       </section>}
       <div class="article-end">
         <a href={post.data.kind === 'review' ? href('books') : href('articles')}>{post.data.kind === 'review' ? '← 독서 후기 목록으로 돌아가기' : '← 전체 글로 돌아가기'}</a>
-        <a class="edit-post" href={href('admin') + '?edit=' + encodeURIComponent(post.id)}>글 수정</a>
+        <a class="edit-post" data-edit-post hidden href={href('admin') + '?edit=' + encodeURIComponent(post.id)}>글 수정</a>
       </div>
     </article>}
     {mode === 'projects' && <section class="simple-page">
@@ -270,6 +270,51 @@ const nav = [
   </main>
   <footer class="site-footer"><div class="shell footer"><a class="footer-wordmark" href={href()}>Kevin’s Notes.</a><span>Product · Technology · Business</span><a href={href('about')}>About</a></div></footer>
   <script>
+    import { savedSession, studioApi } from '../lib/github-login';
+
+    const edit = document.querySelector<HTMLAnchorElement>('[data-edit-post]');
+    if (edit) {
+      let check = 0;
+      let hideTimer: ReturnType<typeof setTimeout> | undefined;
+      function hideEditLink(link: HTMLAnchorElement) {
+        check++;
+        clearTimeout(hideTimer);
+        link.hidden = true;
+      }
+      async function verifyEditAccess(link: HTMLAnchorElement) {
+        hideEditLink(link);
+        const session = savedSession();
+        if (!session) return;
+        const request = check;
+        try {
+          const response = await fetch(studioApi + '/session', {
+            headers: { Authorization: 'Bearer ' + session.ticket },
+            credentials: 'omit',
+            cache: 'no-store',
+            redirect: 'error',
+            referrerPolicy: 'no-referrer',
+            signal: AbortSignal.timeout(8000)
+          });
+          const remaining = session.expiry * 1000 - Date.now();
+          if (response.status !== 204 || request !== check || remaining <= 0) return;
+          if (savedSession()?.ticket !== session.ticket) return;
+
+          link.hidden = false;
+          hideTimer = setTimeout(() => hideEditLink(link), remaining);
+        } catch {
+          // A failed verification leaves the reader view in place.
+        }
+      }
+      void verifyEditAccess(edit);
+      window.addEventListener('pagehide', () => hideEditLink(edit));
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) void verifyEditAccess(edit);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) void verifyEditAccess(edit);
+      });
+    }
+
     for (const img of document.querySelectorAll<HTMLImageElement>('.link-card img')) {
       img.addEventListener('error', () => { img.hidden = true; });
       if (img.complete && !img.naturalWidth) img.hidden = true;
