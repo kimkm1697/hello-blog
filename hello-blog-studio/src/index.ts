@@ -526,8 +526,11 @@ async function publish(request: Request, token: string) {
 			}
 			return fail("GitHub", saved.status);
 		}
-		const { content } = await saved.json<{ content: { sha: string } }>();
-		return reply({ content: { sha: content.sha } });
+		const { content, commit } = await saved.json<{
+			content: { sha: string };
+			commit: { sha: string };
+		}>();
+		return reply({ content: { sha: content.sha }, commit: { sha: commit.sha } });
 	}
 	const head = await github(repo + "/git/ref/heads/main", token);
 	if (!head.ok) {
@@ -566,5 +569,7 @@ async function publish(request: Request, token: string) {
 		JSON.stringify({ sha: next, force: false }),
 		"PATCH",
 	);
-	return updated.ok ? reply({ content: { sha } }) : fail("update", updated.status);
+	return updated.ok
+		? reply({ content: { sha }, commit: { sha: next } })
+		: fail("update", updated.status);
 }

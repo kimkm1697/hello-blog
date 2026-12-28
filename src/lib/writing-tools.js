@@ -140,12 +140,19 @@ export function initDesk(writing, refresh) {
   },true);
   function focusMode(){
     const active=document.body.classList.toggle('focused');
+    document.body.classList.remove('show-format');
+    $('focus-format').setAttribute('aria-expanded','false');
     $('focus-toggle').setAttribute('aria-pressed',String(active));
     $('focus-toggle').title=active?'집중 모드 종료 (Esc)':'집중 모드 (⌘/Ctrl + Shift + F)';
     $('focus-toggle').setAttribute('aria-label',active?'집중 모드 종료':'집중 모드');
     if(!['title','description','body'].includes(document.activeElement.id))writing.focus();
   }
   $('focus-toggle').onclick=focusMode;
+  $('focus-format').onclick=()=>{
+    const visible=document.body.classList.toggle('show-format');
+    $('focus-format').setAttribute('aria-expanded',String(visible));
+    if(visible)$('block-style').focus();else writing.focus();
+  };
   document.addEventListener('keydown',e=>{
     if(document.querySelector('dialog[open]')||e.isComposing)return;
     if(((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f') ||

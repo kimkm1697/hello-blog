@@ -26,7 +26,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
   <link rel="icon" href={base+'/studio-icon.png'} />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://hello-blog-studio.kimkm1697.workers.dev https://api.github.com https://hello-blog-cards.kimkm1697.workers.dev; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://hello-blog-studio.kimkm1697.workers.dev https://api.github.com https://hello-blog-cards.kimkm1697.workers.dev; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Writing Studio | Kevin’s Notes</title>
 </head>
 <body>
@@ -37,13 +37,25 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
     <span class="path-sep">/</span><span id="doc-kind">새 글</span>
     <div class="spacer"></div>
     <span id="save-state" role="status"></span>
-    <button id="focus-toggle" class="icon" aria-label="집중 모드" title="집중 모드 (⌘/Ctrl + Shift + F)" aria-pressed="false"><Maximize/><Minimize/></button>
+    <button id="focus-format" type="button" aria-controls="format-toolbar" aria-expanded="false">서식 도구</button>
+    <button id="focus-toggle" class="icon" aria-label="집중 모드" title="집중 모드 (⌘/Ctrl + Shift + F)" aria-pressed="false"><Maximize/><Minimize/><span>집중 모드 종료</span></button>
     <button id="preview-open" aria-label="미리보기" title="미리보기"><Eye/><span>미리보기</span></button>
     <button id="settings-open" class="primary">발행 설정 <ArrowRight/></button>
     <button id="options-open" class="icon" aria-label="글쓰기 옵션" title="글쓰기 옵션"><MoreHorizontal/></button>
   </nav>
 </header>
 <main id="studio" data-base={base} data-site={Astro.site?.origin} data-posts={JSON.stringify(publicPosts)}>
+  <section id="publication" aria-label="발행 상태" hidden>
+    <div class="publication-inner">
+      <div class="publication-copy" role="status" aria-live="polite" aria-atomic="true">
+        <strong id="publication-stage"></strong><span id="publication-detail"></span>
+      </div>
+      <a id="publication-view" class="publication-action" target="_blank" rel="noopener" hidden>글 보기 <SquareArrowOutUpRight/></a>
+      <button type="button" id="publication-retry" hidden>다시 확인</button>
+      <a id="publication-run" target="_blank" rel="noopener noreferrer" hidden>배포 기록</a>
+      <button type="button" id="publication-close" class="icon" aria-label="발행 상태 닫기"><X/></button>
+    </div>
+  </section>
   <div id="notice" role="status" aria-live="polite" class="notice" hidden></div>
   <dialog class="drawer left" id="library" aria-label="내 문서">
     <div class="drawer-heading"><a href={base + '/'} title="블로그 보기">Kevin’s Notes</a><button class="icon" data-close aria-label="닫기"><X/></button></div>
@@ -81,7 +93,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
       <textarea rows="1" id="title" aria-label="제목" required maxlength="140" placeholder="제목을 입력하세요"></textarea>
       <textarea rows="1" id="description" aria-label="한 줄 요약" maxlength="300" placeholder="글을 한 줄로 소개해 주세요"></textarea>
       <div id="writing-area">
-        <div class="toolbar" role="group" aria-label="편집 도구">
+        <div class="toolbar" id="format-toolbar" role="group" aria-label="편집 도구">
           <div class="tool-scroll">
             <div class="select-tool"><select id="block-style" aria-label="제목 스타일">
               <option value="0">본문</option>{[1,2,3].map(n => <option value={n}>제목 {n}</option>)}

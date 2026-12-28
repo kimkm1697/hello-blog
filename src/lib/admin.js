@@ -9,11 +9,13 @@ import { tags, localImage } from './format';
 import { readingStats, withHistory } from './drafts';
 import { setupReader } from './reader';
 import { requestTabSession, watchOwnerPresence } from './owner-presence';
+import { publicationStatus } from './publication-status';
 const $ = id => document.getElementById(id);
 const repo = '/repos/kimkm1697/hello-blog';
 const folder = 'src/content/posts';
 const branch = 'main';
 const base = $('studio').dataset.base;
+const publication = publicationStatus(base);
 const storageKey = 'kevins-notes-drafts-v1';
 const kinds = {article:'일반 글',review:'책 후기','reading-log':'독서 기록'};
 const allowedIds = categories.map(c=>c.id);
@@ -479,6 +481,7 @@ $('library').addEventListener('toggle',()=>{if($('library').open)syncNow();});
 window.addEventListener('pagehide',()=>{if(dirty&&!closing)saveDraft(false);});
 
 function clearLogin(){
+  publication.clear();
   cloud?.stop();cloud=null;
   clearTimeout(expires);
   clearSession();
@@ -556,6 +559,7 @@ async function connect() {
 }
 async function publish(event) {
   event.preventDefault();if(!token||busy)return;
+  let saving=false;
   try {
     if(writing.resolving)throw Error('링크 정보를 불러온 후 발행하세요.');
     if(storageConflict)throw Error('다른 탭의 변경이 있습니다. Markdown을 백업하고 최신 문서를 열어 주세요.');
@@ -563,20 +567,29 @@ async function publish(event) {
     if(!viaApp&&mediaNames(doc).length)throw Error('비공개 사진이 있습니다. GitHub로 로그인해 발행하세요.');
     if(!confirm('“'+doc.meta.title+'”과 사용한 사진을 공개 GitHub 저장소에 반영할까요? 위치 정보 등 개인 정보가 없는지 확인하세요.'))return;
     lock(true);
+    $('settings').close();
+    saving=true;
     if(viaApp){
+      publication.preparing(doc.meta.title);
       if(!cloud?.ready||!saveDraft(false)||!await cloud.flush()||cloud.queue.size||current.id!==doc.id)
         throw Error('비공개 초안 동기화 상태를 확인하고 다시 발행하세요.');
     }
     const output=viaApp?publicCopy(doc):doc;
     const body={message:'Publish: '+doc.meta.title.slice(0,80),content:textTo64(serialize(output)),branch};
     if(doc.sha)body.sha=doc.sha;
+    publication.saving(doc.meta.title);
     const result=viaApp?await cloud.publish(doc,body):await api(repo+'/contents/'+folder+'/'+encodeURIComponent(doc.id)+'.md',{method:'PUT',body});
+    saving=false;
+    publication.saved(doc,result);
     const saved={...output,sha:result.content.sha,meta:{...output.meta,draft:false}};
     remote=[...remote.filter(d=>d.id!==doc.id),saved];
     try {if(cloud)await cloud.remove(doc.id);persist(drafts.filter(d=>d.id!==doc.id));}
     catch {open(saved);notice('발행 커밋은 성공했습니다. 최신 비공개 초안이 남아 있으니 내 문서에서 확인하세요.',true);return;}
-    open(saved);notice('GitHub 커밋 완료. GitHub Actions에서 배포가 성공하면 공개 페이지에 반영됩니다.');
-  }catch(e){notice(e.message||'발행 실패',true);}
+    open(saved);
+  }catch(e){
+    if(saving)publication.error(e.message||'내 문서에서 저장 결과를 확인하세요.');
+    else notice(e.message||'발행 실패',true);
+  }
   finally{lock(false);}
 }
 async function upload(file,mode='body') {

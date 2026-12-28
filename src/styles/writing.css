@@ -36,7 +36,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 #settings-open svg{width:16px}
 #focus-toggle svg+svg,.focused #focus-toggle svg:first-child{display:none}
 .focused #focus-toggle svg+svg{display:inline}
-.manuscript,.body-tools{width:min(764px,calc(100% - 64px));margin:0 auto}
+.manuscript,.body-tools{width:min(680px,calc(100% - 64px));margin:0 auto}
 .manuscript{padding:clamp(48px,8vh,108px) 0 98px}
 .kicker{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:0 0 15px}
 .kicker button{padding:5px 0;font-size:13px;min-height:28px}
@@ -138,18 +138,24 @@ dialog textarea{line-height:1.6;resize:vertical}
 .doc.active{background:#edf4eb}
 .backup{margin-top:10px;border-top:1px solid var(--line);padding-top:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #library-connect{margin-top:10px}
-.focused .studio-nav nav>*:not(#focus-toggle),.focused .kicker,.focused #writing-area .toolbar,.focused .body-tools{display:none}
-.focused .studio-nav{position:fixed;top:10px;right:12px;border:0;background:none}
-.focused .studio-nav nav{padding:0;height:auto}
-.focused #focus-toggle{opacity:.62}
-.focused .manuscript{padding-top:10vh}
+#focus-format,#focus-toggle span{display:none}
+.focused .studio-nav nav>*:not(#focus-toggle,#focus-format,#save-state),.focused .kicker,.focused:not(.show-format) #writing-area .toolbar,.focused .body-tools{display:none}
+.focused{--nav:50px}
+.focused .studio-nav{border-color:transparent}
+.focused .studio-nav nav{width:min(710px,100%);margin:auto;gap:8px;padding-inline:15px}
+.focused .studio-nav #save-state{display:flex;margin-right:auto;font-size:12px}
+.focused #focus-format,.focused #focus-toggle span{display:inline-flex}
+.focused:has(#writing-area[hidden]) #focus-format{display:none}
+.focused #focus-format,.focused #focus-toggle{width:auto;min-height:38px;padding:5px 9px;font-size:12px;color:var(--muted)}
+.focused #focus-format[aria-expanded=true]{background:var(--hover);color:var(--green)}
+.focused .manuscript{padding-top:clamp(24px,7vh,72px)}
 #writing-area .toolbar{scroll-margin-top:75px}
 #title,#description{word-break:keep-all}
 #history-open svg,#keys-open svg{height:18px}
 @media(max-width:350px){.body-tools{gap:4px}}
 @media(max-width:875px){
   #save-state{font-size:0;gap:0;margin-right:0}
-  .manuscript,.body-tools{width:calc(100% - 48px)}
+  .manuscript,.body-tools{width:min(680px,calc(100% - 48px))}
   .studio-nav nav{padding:0 16px;gap:6px}
   #writing-area .tool-scroll{gap:1px}
   .rule{margin:0 4px}
@@ -220,3 +226,17 @@ dialog textarea{line-height:1.6;resize:vertical}
 #resume-draft svg.lucide{height:16px;width:16px}
 #resume-draft:hover{background:#e0ecdd}
 .focused #resume-draft{display:none}
+#publication{position:fixed;inset:auto 0 0;z-index:5;background:var(--paper);border-top:1px solid #ccd9cd;padding-bottom:env(safe-area-inset-bottom)}
+.publication-inner{width:min(720px,100%);margin:auto;min-height:70px;display:flex;align-items:center;gap:12px;padding:10px 18px}
+.publication-copy{flex:1;min-width:0;display:grid;gap:4px}
+.publication-copy strong{font-size:14px;color:var(--green)}
+.publication-copy span{font-size:12px;color:#566259;line-height:1.45;overflow-wrap:anywhere}
+#publication[data-phase=saving] .publication-copy strong::before,#publication[data-phase=pending] .publication-copy strong::before{content:'';display:inline-block;width:9px;height:9px;margin-right:7px;border:2px solid #c8d8c9;border-top-color:var(--green);border-radius:50%;vertical-align:-1px}
+@media(prefers-reduced-motion:no-preference){#publication .publication-copy strong::before{animation:publication-spin 1s linear infinite}@keyframes publication-spin{to{transform:rotate(360deg)}}}
+#publication[data-phase=error] strong{color:#963e2e}
+.publication-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;min-height:40px;background:var(--green);color:white;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap}
+.publication-action svg{width:15px}
+#publication-run,#publication-retry{font-size:13px;white-space:nowrap}
+#publication-close{color:var(--muted)}
+body:has(#publication:not([hidden])) .body-tools{position:static;margin-bottom:120px}
+@media(max-width:620px){.publication-inner{flex-wrap:wrap;gap:4px 8px;padding:9px 14px}.publication-copy{min-width:120px}.publication-inner button,.publication-action{min-height:44px}#publication-run{padding:8px 0}}

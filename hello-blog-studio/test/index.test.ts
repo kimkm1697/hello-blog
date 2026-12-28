@@ -95,7 +95,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 				return Promise.resolve(new Response(null, { status: 409 }));
 			}
 			textSha = textSha ? "b".repeat(40) : "a".repeat(40);
-			response = { content: { sha: textSha } };
+			response = { content: { sha: textSha }, commit: { sha: "d".repeat(40) } };
 		} else if (url.pathname === "/applications/unit/token") {
 			revoked = true;
 			response = {};
@@ -231,7 +231,10 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		expect((await publish(1, "new", null, images)).status).toBe(409);
 		expect((await publish(1, "text", null, [])).status).toBe(409);
 		expect(mock).not.toHaveBeenCalled();
-		expect((await publish(0, "new", null, images)).status).toBe(200);
+		expect(await (await publish(0, "new", null, images)).json()).toEqual({
+			content: { sha: "a".repeat(40) },
+			commit: { sha: "a".repeat(40) },
+		});
 		expect(mock).toHaveBeenCalledTimes(7);
 		expect(gitWrites).toHaveLength(4);
 		expect(gitWrites[1]).toContain("public/images/photo-");
@@ -252,10 +255,14 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 			});
 			return result;
 		};
-		expect(await (await saveText(null)).json()).toEqual({ content: { sha: "a".repeat(40) } });
+		expect(await (await saveText(null)).json()).toEqual({
+			content: { sha: "a".repeat(40) },
+			commit: { sha: "d".repeat(40) },
+		});
 		expect((await saveText(null)).status).toBe(409);
 		expect(await (await saveText("a".repeat(40))).json()).toEqual({
 			content: { sha: "b".repeat(40) },
+			commit: { sha: "d".repeat(40) },
 		});
 		expect((await saveText("a".repeat(40))).status).toBe(409);
 		expect(textSha).toBe("b".repeat(40));

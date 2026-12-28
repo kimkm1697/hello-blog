@@ -1,11 +1,12 @@
 ---
-import { LayoutGrid, List } from '@lucide/astro';
+import { LayoutGrid, List, ListTree, ChevronDown, Type } from '@lucide/astro';
 import { getCollection } from 'astro:content';
 import { categories, bookGenres } from '../lib/categories';
 import { localImage } from '../lib/format';
 import '../styles/cards.css';
 
-const { page = 'home', category, post, frontmatter, readingLogs = [] } = Astro.props;
+const { page = 'home', category, post, frontmatter, readingLogs = [], revisions = [], headings = [] } = Astro.props;
+const outline = headings.filter(h => h.depth <= 3);
 const mode = frontmatter?.page || page;
 const allPosts = (await getCollection('posts', ({ data }) => !data.draft && data.kind !== 'reading-log'))
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
@@ -59,6 +60,7 @@ const nav = [
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content={shareDescription} />
   {post && <meta name="author" content="Kevin" />}
+  {revisions.map(version => <meta name="studio-version" content={version} />)}
   <link rel="canonical" href={canonical} />
   <meta property="og:site_name" content="Kevin’s Notes" />
   <meta property="og:locale" content="ko_KR" />
@@ -210,7 +212,10 @@ const nav = [
     {mode === 'post' && <article class="article">
       <div class="article-nav">
         <a class="back" href={post.data.kind === 'review' ? href('books') : href('articles')}>← {post.data.kind === 'review' ? 'Books' : 'Articles'}</a>
-        <button type="button" data-copy-link aria-live="polite">링크 복사</button>
+        <div class="article-actions">
+          <button type="button" data-reading-size aria-pressed="false" hidden><Type size={16}/>큰 글씨</button>
+          <button type="button" data-copy-link aria-live="polite">링크 복사</button>
+        </div>
       </div>
       <header class="article-heading">
         <h1>{post.data.title}</h1>
@@ -225,12 +230,16 @@ const nav = [
         </div>
       </header>
       {thumbnail(post) && <img class="article-image" src={thumbnail(post)} alt={imageAlt} width="1200" height="630" fetchpriority="high" />}
+      {outline.length >= 3 && <details class="article-outline">
+        <summary><ListTree size={17}/>목차<ChevronDown size={15}/></summary>
+        <nav aria-label="글 목차">{outline.map(h => <a href={'#'+encodeURIComponent(h.slug)}>{h.text}</a>)}</nav>
+      </details>}
       <div class="prose"><slot/></div>
       {post.data.tags.length > 0 && <div class="tags">{post.data.tags.map(tag => <span>#{tag}</span>)}</div>}
       {post.data.kind === 'review' && <section class="reading-notes" aria-label="날짜별 독서 기록">
         <div class="section-head"><h2>Reading Log</h2><span class="topic-count">{readingLogs.length}개의 기록</span></div>
         {readingLogs.length ? <ol class="reading-timeline">
-          {readingLogs.map(({note, Content}) => <li>
+          {readingLogs.map(({note, Content}) => <li id={'log-'+note.id}>
             <time datetime={note.data.date.toISOString()}>{date(note.data.date)}</time>
             <h3>{note.data.title}</h3>
             {note.data.progress && <p class="book-meta">{note.data.progress}</p>}
@@ -273,6 +282,23 @@ const nav = [
     import { watchOwnerPresence } from '../lib/owner-presence';
 
     watchOwnerPresence(document.querySelector<HTMLAnchorElement>('[data-edit-post]'));
+    const size = document.querySelector<HTMLButtonElement>('[data-reading-size]');
+    if (size) {
+      const setSize = (large: boolean) => {
+        size.setAttribute('aria-pressed', String(large));
+        size.closest('article')?.classList.toggle('large-text', large);
+      };
+      try { setSize(localStorage.getItem('notes-reading-large') === 'yes'); } catch {}
+      size.hidden = false;
+      size.onclick = () => {
+        const large = size.getAttribute('aria-pressed') !== 'true';
+        setSize(large);
+        try { localStorage.setItem('notes-reading-large', large ? 'yes' : 'no'); } catch {}
+      };
+    }
+    document.querySelector('.article-outline nav')?.addEventListener('click', e => {
+      if (e.target instanceof HTMLAnchorElement) e.target.closest('details')!.open = false;
+    });
 
     for (const img of document.querySelectorAll<HTMLImageElement>('.link-card img')) {
       img.addEventListener('error', () => { img.hidden = true; });
@@ -517,9 +543,28 @@ const nav = [
   @media(hover:hover) and (prefers-reduced-motion:no-preference) { .volume:hover .jacket { transform:translateY(-4px); } }
 
   /* Long-form pages: a comfortable text measure and minimal decoration. */
-  .article { max-width:744px; margin:0 auto; padding:44px 0 80px; }
+  .article { max-width:680px; margin:0 auto; padding:44px 0 80px; --body-size:clamp(17px,1.5vw,18px); }
+  .article.large-text { --body-size:clamp(20px,2vw,22px); }
+  .article .prose { font-size:var(--body-size); line-height:1.86; }
+  .article .prose :is(h1,h2,h3),.reading-timeline>li { scroll-margin-top:24px; }
+  .article .prose :is(h1,h2,h3) { line-height:1.45; word-break:keep-all; }
+  .article .prose h2 { font-size:1.48em; }
+  .article .prose h3 { font-size:1.23em; }
+  .article .prose blockquote { font-size:1em; }
   .article-nav { display:flex; align-items:center; gap:18px; }
-  .article-nav button { padding:5px 0; border:0; background:none; margin-left:auto; cursor:pointer; color:var(--muted); font-size:13px; }
+  .article-actions { margin-left:auto; display:flex; gap:12px; align-items:center; }
+  .article-actions button { display:inline-flex; align-items:center; gap:5px; min-height:40px; padding:4px; border:0; background:none; cursor:pointer; color:var(--muted); font-size:13px; }
+  .article-actions button[hidden] { display:none; }
+  .article-actions button[aria-pressed=true] { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+  .article-outline { margin:22px 0 0; border-block:1px solid var(--line); }
+  .article-heading:has(+.article-outline) { border:0; padding-bottom:0; }
+  .article-outline summary { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; color:var(--muted); font-size:14px; font-weight:600; list-style:none; }
+  .article-outline summary::-webkit-details-marker { display:none; }
+  .article-outline summary svg:last-child { margin-left:auto; }
+  .article-outline[open] summary svg:last-child { transform:rotate(180deg); }
+  .article-outline nav { display:grid; padding:0 0 12px 25px; max-height:45vh; overflow:auto; }
+  .article-outline nav a { color:var(--accent); padding:7px 0; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+  .article-outline nav a:hover { text-decoration:underline; }
   .byline { font-weight:650; font-size:14px; }
   .article-image { display:block; width:100%; height:auto; border-radius:10px; margin-top:26px; }
   .article-heading:has(+.article-image) { padding-bottom:0; border:0; }

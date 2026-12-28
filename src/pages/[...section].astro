@@ -2,6 +2,8 @@
 import { getCollection, render } from 'astro:content';
 import BlogLayout from '../layouts/BlogLayout.astro';
 import { categories } from '../lib/categories';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 export async function getStaticPaths() {
   const posts = await getCollection('posts', ({ data }) => !data.draft);
@@ -22,13 +24,20 @@ export async function getStaticPaths() {
 }
 
 const { page, category, post } = Astro.props;
-const Content = post ? (await render(post)).Content : null;
+const rendered = post ? await render(post) : null;
+const Content = rendered?.Content;
 const notes = post?.data.kind === 'review'
   ? (await getCollection('posts', ({ data }) => !data.draft && data.kind === 'reading-log' && data.parent === post.id))
     .sort((a,b) => a.data.date.valueOf() - b.data.date.valueOf())
   : [];
 const readingLogs = await Promise.all(notes.map(async note => ({ note, Content: (await render(note)).Content })));
+// Use the same file identity that GitHub returns when Studio saves Markdown.
+const revisions = (post ? [post, ...notes] : []).map(entry => {
+  const bytes = readFileSync(entry.filePath);
+  const sha = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+  return entry.id + ':' + sha;
+});
 ---
-<BlogLayout page={page} category={category} post={post} readingLogs={readingLogs}>
+<BlogLayout page={page} category={category} post={post} readingLogs={readingLogs} revisions={revisions} headings={rendered?.headings}>
   {Content && <Content />}
 </BlogLayout>
