@@ -18,6 +18,8 @@ const kinds = {article:'일반 글',review:'책 후기','reading-log':'독서 �
 const allowedIds = categories.map(c=>c.id);
 const allowedBookGenres = bookGenres.map(g=>g.id);
 const slugPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,179}$/;
+const editId = value => typeof value==='string' && slugPattern.test(value) ? value : null;
+let requestedPost=editId(new URLSearchParams(location.search).get('edit'));
 let token = '', remote = [], drafts = [], current, busy = false, dirty = false;
 let viaApp=false, leaving=false, expires, cloud, syncing, conflictPull=false;
 let lastSync=0, initialLoad=false, closing=false;
@@ -82,7 +84,11 @@ function status() {
   $('library-connect').disabled=$('github-login').disabled=busy;
   $('library-connect').hidden=!!token;
   $('upload-label').title=cloud?.ready?'비공개 사진 첨부':'GitHub 로그인 후 사진 첨부';
-  $('sync-tip').textContent=cloud?.ready?'본인만 볼 수 있습니다. 초안과 첨부 사진은 로그인한 기기에서 이어 쓸 수 있어요.':'로그인하면 이 브라우저의 초안도 다른 기기와 비공개로 동기화됩니다.';
+  if(requestedPost&&!token){
+    $('sync-tip').textContent='GitHub로 로그인하면 요청한 글을 열어 수정할 수 있습니다.';
+  }else{
+    $('sync-tip').textContent=cloud?.ready?'본인만 볼 수 있습니다. 초안과 첨부 사진은 로그인한 기기에서 이어 쓸 수 있어요.':'로그인하면 이 브라우저의 초안도 다른 기기와 비공개로 동기화됩니다.';
+  }
   $('sync-tip').hidden=!!token&&!viaApp;
   $('sync-line').hidden=!viaApp;
   $('discard').textContent=cloud?.ready?'모든 기기에서 초안 삭제':'이 브라우저에서 초안 삭제';
@@ -193,7 +199,15 @@ function renderResume(){
 function renderDocuments() {
   renderResume();
   const filter=$('filter').value, list=$('documents');list.replaceChildren();
-  let docs=combined().filter(d=>filter==='all'||(filter==='local'?d.origin==='local':d.meta.kind===filter));
+  let docs=combined();
+  if(filter==='published'){
+    const publishedIds=new Set(remote.filter(d=>!d.meta.draft).map(d=>d.id));
+    docs=docs.filter(d=>publishedIds.has(d.id));
+  }else if(filter==='local'){
+    docs=docs.filter(d=>d.origin==='local');
+  }else if(filter!=='all'){
+    docs=docs.filter(d=>d.meta.kind===filter);
+  }
   const search=$('search').value.trim().toLocaleLowerCase();
   if(search)docs=docs.filter(d=>d.meta.title.toLocaleLowerCase().includes(search));
   if(!docs.length){const p=document.createElement('p');p.className='empty';p.textContent=search?'검색 결과가 없습니다.':token?'아직 등록된 문서가 없습니다.':'GitHub 연결 후 공개 글을 불러올 수 있습니다.';list.append(p);}
@@ -212,7 +226,31 @@ function canNavigate(){
   if(writing.resolving && !confirm('링크 조회가 끝나기 전입니다. 주소만 남기고 이동할까요?'))return false;
   return true;
 }
-function open(doc) {
+function openRequestedPost(){
+  if(!requestedPost)return false;
+  if(viaApp&&!cloud?.ready){
+    notice('비공개 저장소 연결을 확인한 뒤 글을 다시 열어 주세요.',true);
+    return true;
+  }
+  const published=remote.find(d=>d.id===requestedPost&&!d.meta.draft);
+  if(!published){
+    notice('요청한 글을 불러오지 못했습니다. 내 문서에서 발행된 글을 확인하거나 목록을 새로고침해 주세요.',true);
+    return true;
+  }
+  if(canNavigate()){
+    open(drafts.find(d=>d.id===published.id)||published);
+  }
+  return true;
+}
+function open(doc, {keepEditRequest=false}={}) {
+  if(!keepEditRequest&&requestedPost){
+    requestedPost=null;
+    const url=new URL(location.href);
+    if(url.searchParams.has('edit')){
+      url.searchParams.delete('edit');
+      history.replaceState(history.state,'',url);
+    }
+  }
   clearTimeout(saveTimer);
   storageConflict=false;
   for(const dialog of document.querySelectorAll('.drawer[open]')) dialog.close();
@@ -449,10 +487,12 @@ function clearLogin(){
 async function restoreLogin(){
   const redirect=readRedirect();
   const doc=redirect?.document;
+  requestedPost=editId(doc?.editId)||requestedPost;
   const local=drafts.find(d=>d.id===doc?.id);
-  open(local||defaultDoc(doc&&Object.hasOwn(kinds,doc.kind)?doc.kind:'article'));
+  open(local||defaultDoc(doc&&Object.hasOwn(kinds,doc.kind)?doc.kind:'article'),{keepEditRequest:true});
   if(doc?.image)hero.restore(doc.image);
   if(doc?.panel==='library'||doc?.panel==='settings')$(doc.panel+'-open').click();
+  else if(requestedPost)$('library-open').click();
   const previous=savedSession();
   if(!redirect&&!previous){
     try{if(sessionStorage.getItem('studio-expired')){sessionStorage.removeItem('studio-expired');notice('로그인이 만료되었습니다. 내 문서에서 다시 로그인하세요.');}}catch{}
@@ -468,6 +508,7 @@ async function restoreLogin(){
     if(closing)return;
     const errors=await refresh();
     if(errorCloud){syncStatus('동기화 대기 · 연결 확인',true);notice('비공개 저장소 연결을 확인하세요. 새로고침으로 다시 시도할 수 있어요.',true);return;}
+    if(openRequestedPost())return;
     if(doc&&!local&&!doc.image){
       const match=drafts.find(d=>d.id===doc.id)||remote.find(d=>d.id===doc.id);
       if(match)open(match);
@@ -482,7 +523,7 @@ $('github-login').onclick=async()=>{
   if(storageConflict||!saveDraft(false))return notice('초안을 저장할 수 없습니다. 백업 후 다시 로그인하세요.',true);
   lock(true);
   try {
-    const doc={id:current.id,kind:current.meta.kind,panel:document.querySelector('.drawer[open]')?.id,image:await hero.snapshot()};
+    const doc={id:current.id,kind:current.meta.kind,panel:document.querySelector('.drawer[open]')?.id,image:await hero.snapshot(),editId:requestedPost};
     leaving=true;
     await startLogin(doc);
   }catch(e){leaving=false;lock(false);notice(e.message||'로그인 페이지를 열 수 없습니다.',true);}
@@ -500,7 +541,9 @@ async function connect() {
     const [user,repository]=await Promise.all([api('/user'),api(repo)]);
     if(user.login.toLowerCase()!=='kimkm1697'||repository.full_name.toLowerCase()!=='kimkm1697/hello-blog')throw new Error('블로그 소유자 계정의 토큰을 사용하세요.');
     if(repository.permissions?.push===false)throw new Error('저장소에 쓰기 권한이 없는 계정입니다.');
-    $('auth-panel').hidden=true;const errors=await refresh();if(!errors)notice('GitHub에 연결되었습니다. 토큰은 이 탭의 메모리에만 있습니다.');
+    $('auth-panel').hidden=true;
+    const errors=await refresh();
+    if(!openRequestedPost()&&!errors)notice('GitHub에 연결되었습니다. 토큰은 이 탭의 메모리에만 있습니다.');
   }catch(e){token='';remote=[];renderDocuments();notice(e.message||'GitHub 연결 실패',true);}
   finally {lock(false);}
 }
@@ -575,7 +618,15 @@ $('disconnect').addEventListener('click',async()=>{
   if(ticket){location.replace(location.pathname);return;}
   notice(revoked?'로그아웃했습니다. 로컬 초안은 유지됩니다.':'이 탭에서 로그아웃했습니다. GitHub 세션 해제 여부는 확인하지 못했습니다.',!revoked);
 });
-$('refresh').addEventListener('click',async()=>{await syncNow();lock(true);try{const errors=await refresh();if(!errors)notice('발행된 글 목록을 갱신했습니다.');}catch(e){notice(e.message,true);}finally{lock(false);}});
+$('refresh').addEventListener('click',async()=>{
+  await syncNow();
+  lock(true);
+  try{
+    const errors=await refresh();
+    if(!openRequestedPost()&&!errors)notice('발행된 글 목록을 갱신했습니다.');
+  }catch(e){notice(e.message,true);}
+  finally{lock(false);}
+});
 $('filter').addEventListener('change',renderDocuments);
 document.querySelectorAll('[data-new]').forEach(btn=>btn.addEventListener('click',()=>{if(canNavigate())open(defaultDoc(btn.dataset.new));}));
 $('editor-form').addEventListener('input',e=>{if(e.target.type!=='file'&&!['auto-card','token'].includes(e.target.id)&&!e.target.closest('#writing-area'))markDirty();});

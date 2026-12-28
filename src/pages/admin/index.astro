@@ -59,7 +59,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
       <p id="sync-tip" class="small"></p>
       <div class="search"><Search/><input type="search" id="search" placeholder="제목으로 찾기" aria-label="제목으로 찾기" /></div>
       <label class="sr-only" for="filter">문서 필터</label>
-      <select id="filter"><option value="all">모든 문서</option><option value="article">일반 글</option><option value="review">책 후기</option><option value="reading-log">독서 기록</option><option value="local">미발행 초안</option></select>
+      <select id="filter"><option value="all">모든 문서</option><option value="published">발행된 글</option><option value="local">미발행 초안</option><option value="article">일반 글</option><option value="review">책 후기</option><option value="reading-log">독서 기록</option></select>
       <div id="documents" class="documents" aria-label="편집할 글"></div>
       <div class="backup">
         <button type="button" class="text-button" id="export">초안 백업</button>

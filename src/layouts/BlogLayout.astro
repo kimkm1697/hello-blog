@@ -211,7 +211,6 @@ const nav = [
       <div class="article-nav">
         <a class="back" href={post.data.kind === 'review' ? href('books') : href('articles')}>← {post.data.kind === 'review' ? 'Books' : 'Articles'}</a>
         <button type="button" data-copy-link aria-live="polite">링크 복사</button>
-        <a class="back" href={'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(canonical.href)} target="_blank" rel="noopener noreferrer">LinkedIn 공유 ↗</a>
       </div>
       <header class="article-heading">
         <h1>{post.data.title}</h1>
@@ -250,7 +249,10 @@ const nav = [
           {thumbnail(item) || coverFor(item) ? <img src={thumbnail(item) || coverFor(item)} alt="" loading="lazy" /> : <span aria-hidden="true">→</span>}
         </a>)}
       </section>}
-      <div class="article-end"><a href={post.data.kind === 'review' ? href('books') : href('articles')}>{post.data.kind === 'review' ? '← 독서 후기 목록으로 돌아가기' : '← 전체 글로 돌아가기'}</a></div>
+      <div class="article-end">
+        <a href={post.data.kind === 'review' ? href('books') : href('articles')}>{post.data.kind === 'review' ? '← 독서 후기 목록으로 돌아가기' : '← 전체 글로 돌아가기'}</a>
+        <a class="edit-post" href={href('admin') + '?edit=' + encodeURIComponent(post.id)}>글 수정</a>
+      </div>
     </article>}
     {mode === 'projects' && <section class="simple-page">
       <h1>Projects</h1><p class="intro">직접 만들고 실험한 프로젝트.</p>
@@ -568,7 +570,9 @@ const nav = [
   .reading-timeline>li>h3 { font-size:19px; margin:7px 0 6px; letter-spacing:-.02em; color:var(--ink); }
   .reading-timeline .prose { padding-top:3px; font-size:15px; }
   .reading-timeline .prose p:last-child { margin-bottom:0; }
-  .article-end { border-top:1px solid var(--line); margin-top:40px; padding-top:22px; }
+  .article-end { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px 20px; border-top:1px solid var(--line); margin-top:40px; padding-top:12px; }
+  .article-end a { padding:10px 0; }
+  .article-end .edit-post { color:var(--muted); font-weight:500; }
   .simple-page { max-width:760px; margin:auto; }
   .simple-page h1 { margin-bottom:15px; }
   .about-copy { border-top:1px solid var(--line); padding-top:28px; margin-top:25px; }
