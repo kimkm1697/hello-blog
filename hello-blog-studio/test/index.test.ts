@@ -1,4 +1,5 @@
 import { env, exports } from "cloudflare:workers";
+import { base64url } from "jose";
 import { it, expect, vi } from "vite-plus/test";
 import worker, { allowed } from "../src/index.ts";
 const path = "/repos/kimkm1697/hello-blog/contents/";
@@ -108,7 +109,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		count = 1;
 		const signed = await signIn();
 		expect(signed.status).toBe(200);
-		const data = await signed.json<{ ticket: string }>();
+		const data = await signed.json<{ ticket: string; expiry: number }>();
 		expect(JSON.stringify(data)).not.toContain(token);
 		const headers = { origin, Authorization: "Bearer " + data.ticket };
 		const statusUrl = "https://example.com/session";
@@ -116,6 +117,45 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		expect(verified.status).toBe(204);
 		expect(await verified.text()).toBe("");
 		expect((await worker.fetch(new Request(statusUrl, { headers: { origin } }))).status).toBe(401);
+		const verifier = "V".repeat(43);
+		const challenge = base64url.encode(
+			new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
+		);
+		const issue = (authorized: boolean) =>
+			worker.fetch(
+				new Request(statusUrl + "/handoff", {
+					method: "POST",
+					headers: authorized ? headers : { origin },
+					body: JSON.stringify({ challenge }),
+				}),
+			);
+		expect((await issue(false)).status).toBe(401);
+		const issued = await issue(true);
+		expect(issued.status).toBe(200);
+		const { grant } = await issued.json<{ grant: string }>();
+		expect(grant).not.toContain(data.ticket);
+		const accept = (proof: string, requestOrigin = origin) =>
+			worker.fetch(
+				new Request(statusUrl + "/accept", {
+					method: "POST",
+					headers: { origin: requestOrigin },
+					body: JSON.stringify({ grant, verifier: proof }),
+				}),
+			);
+		expect((await accept("X".repeat(43))).status).toBe(401);
+		expect((await accept(verifier, "https://elsewhere.org")).status).toBe(403);
+		expect(
+			(
+				await worker.fetch(
+					new Request(statusUrl, {
+						headers: { origin, Authorization: "Bearer " + grant },
+					}),
+				)
+			).status,
+		).toBe(401);
+		const accepted = await accept(verifier);
+		expect(accepted.status).toBe(200);
+		expect(await accepted.json()).toEqual(data);
 		const index = await worker.fetch(new Request("https://example.com/drafts", { headers }));
 		expect(index.status).toBe(200);
 		expect(index.headers.get("Cache-Control")).toContain("no-store");
@@ -195,6 +235,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		expect(await ended.json()).toEqual({ ok: true });
 		expect(mock.mock.lastCall?.[1]?.method).toBe("DELETE");
 		expect((await worker.fetch(new Request(statusUrl, { headers }))).status).toBe(401);
+		expect((await accept(verifier)).status).toBe(401);
 	} finally {
 		mock.mockRestore();
 		Object.assign(env, old);

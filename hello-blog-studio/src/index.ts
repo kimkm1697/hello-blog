@@ -9,6 +9,8 @@ const contents = repo + "/contents/";
 const owner = 46_196_127;
 const repositoryId = 1_512_505_623;
 const audience = "hello-blog-studio";
+const handoffAudience = "hello-blog-studio-handoff";
+const proofPattern = /^[A-Za-z0-9_-]{43}$/;
 const cors = {
 	"Access-Control-Allow-Origin": site,
 	"Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
@@ -57,6 +59,8 @@ export function allowed(path: string, method: string) {
 function isRecord(data: unknown): data is {
 	code?: unknown;
 	verifier?: unknown;
+	challenge?: unknown;
+	grant?: unknown;
 	branch?: unknown;
 	content?: unknown;
 	message?: unknown;
@@ -189,25 +193,85 @@ async function login(request: Request) {
 		.encrypt(base64url.decode(env.SESSION_KEY));
 	return reply({ ticket, expiry });
 }
-async function session(request: Request) {
-	const h = request.headers.get("Authorization");
-	if (!h?.startsWith("Bearer ") || h.length > 4096) {
-		return;
-	}
+async function readTicket(ticket: string, intendedAudience: string) {
 	try {
-		const { payload } = await jwtDecrypt(h.slice(7), base64url.decode(env.SESSION_KEY), {
+		const { payload } = await jwtDecrypt(ticket, base64url.decode(env.SESSION_KEY), {
 			keyManagementAlgorithms: ["dir"],
 			contentEncryptionAlgorithms: ["A256GCM"],
 			subject: String(owner),
-			audience,
+			audience: intendedAudience,
 			issuer: site,
 			requiredClaims: ["exp", "iat"],
 		});
-		return typeof payload.token === "string" ? payload.token : undefined;
+		return payload;
 	} catch {
 		return;
 	}
 }
+async function session(ticket: string) {
+	if (!ticket || ticket.length > 4096) {
+		return;
+	}
+	const payload = await readTicket(ticket, audience);
+	if (typeof payload?.token === "string" && typeof payload.exp === "number") {
+		return { token: payload.token, expiry: payload.exp };
+	}
+}
+
+async function verifyOwner(token: string) {
+	const check = await github("/user", token);
+	if (!check.ok) {
+		return fail("verify", check.status === 401 ? 401 : 503);
+	}
+	if ((await check.json<{ id: number }>()).id !== owner) {
+		return fail("owner", 403);
+	}
+}
+
+async function issueHandoff(request: Request, ticket: string, expiry: number) {
+	const body = await readJson(request, 200);
+	const challenge = body?.challenge;
+	if (typeof challenge !== "string" || !proofPattern.test(challenge)) {
+		return fail("payload");
+	}
+
+	// The receiving tab keeps the verifier. The channel can only carry this sealed grant.
+	const grant = await new EncryptJWT({ ticket, challenge })
+		.setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+		.setSubject(String(owner))
+		.setAudience(handoffAudience)
+		.setIssuer(site)
+		.setIssuedAt()
+		.setExpirationTime(Math.min(expiry, Math.floor(Date.now() / 1000) + 30))
+		.encrypt(base64url.decode(env.SESSION_KEY));
+	return reply({ grant });
+}
+
+async function acceptHandoff(request: Request) {
+	const body = await readJson(request, 7000);
+	const { grant, verifier } = body ?? {};
+	if (typeof grant !== "string" || typeof verifier !== "string" || !proofPattern.test(verifier)) {
+		return fail("payload");
+	}
+	const handoff = await readTicket(grant, handoffAudience);
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+	if (
+		typeof handoff?.ticket !== "string" ||
+		handoff.challenge !== base64url.encode(new Uint8Array(digest))
+	) {
+		return fail("session", 401);
+	}
+	const active = await session(handoff.ticket);
+	if (!active) {
+		return fail("session", 401);
+	}
+	const error = await verifyOwner(active.token);
+	if (error) {
+		return error;
+	}
+	return reply({ ticket: handoff.ticket, expiry: active.expiry });
+}
+
 async function service(request: Request) {
 	const url = new URL(request.url);
 	if (request.headers.get("Origin") !== site) {
@@ -228,9 +292,20 @@ async function service(request: Request) {
 		}
 		return login(request);
 	}
-	const token = await session(request);
-	if (!token) {
+	if (request.method === "POST" && url.pathname === "/session/accept") {
+		const limited = await env.LOGIN_LIMIT.limit({
+			key: "handoff:" + (request.headers.get("cf-connecting-ip") || "guest"),
+		});
+		return limited.success ? acceptHandoff(request) : fail("rate", 429);
+	}
+	const ticket = request.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] || "";
+	const active = await session(ticket);
+	if (!active) {
 		return fail("session", 401);
+	}
+	const { token } = active;
+	if (request.method === "POST" && url.pathname === "/session/handoff") {
+		return issueHandoff(request, ticket, active.expiry);
 	}
 	const checkingSession = url.pathname === "/session" && request.method === "GET";
 	if (
@@ -240,12 +315,9 @@ async function service(request: Request) {
 		url.pathname.startsWith("/media/")
 	) {
 		// Confirm that the GitHub token behind the Studio session is still valid.
-		const check = await github("/user", token);
-		if (!check.ok) {
-			return fail("verify", check.status === 401 ? 401 : 503);
-		}
-		if ((await check.json<{ id: number }>()).id !== owner) {
-			return fail("owner", 403);
+		const error = await verifyOwner(token);
+		if (error) {
+			return error;
 		}
 		if (checkingSession) {
 			return new Response(null, { status: 204, headers: cors });

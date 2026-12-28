@@ -1,11 +1,38 @@
-import { savedSession, sessionChangeEvent, studioApi } from './github-login.js';
+import {
+  acceptTabSession, createProof, grantTabSession, savedSession, sessionChangeEvent, studioApi
+} from './github-login.js';
 
 const channelName = 'kevins-notes-owner-presence';
 const verificationTtl = 45_000;
 const refreshEvery = 20_000;
 
-// A tab with a Studio session can answer for other tabs. Only the visibility
-// deadline is shared. Editing and publishing still use the Studio session.
+// The verifier stays in the requesting Studio tab. A grant on the channel
+// cannot be used as a Studio session or redeemed without that verifier.
+export async function requestTabSession() {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    const { verifier, challenge } = await createProof();
+    const id = crypto.randomUUID();
+    const channel = new BroadcastChannel(channelName);
+
+    return await new Promise(resolve => {
+      const timeout = setTimeout(() => {
+        channel.close();
+        resolve(undefined);
+      }, 2200);
+      channel.addEventListener('message', ({ data }) => {
+        if (data?.type !== 'handoff-grant' || data.id !== id || typeof data.grant !== 'string') return;
+        clearTimeout(timeout);
+        channel.close();
+        void acceptTabSession(data.grant, verifier).then(resolve, () => resolve(undefined));
+      });
+      channel.postMessage({ type: 'handoff-request', id, challenge });
+    });
+  } catch {
+    return;
+  }
+}
+
 export function watchOwnerPresence(editLink = null) {
   let channel;
   let requestId;
@@ -80,6 +107,16 @@ export function watchOwnerPresence(editLink = null) {
       refreshAfterChange();
     } else if (data?.type === 'verified' && requestId && data.id === requestId) {
       showLink(data.expires);
+    } else if (data?.type === 'handoff-request' && typeof data.id === 'string' && data.id.length === 36 &&
+      typeof data.challenge === 'string' && /^[A-Za-z0-9_-]{43}$/.test(data.challenge)) {
+      const session = savedSession();
+      if (!session) return;
+      const source = channel;
+      void grantTabSession(data.challenge, session.ticket).then(grant => {
+        if (source && source === channel && savedSession()?.ticket === session.ticket && typeof grant === 'string') {
+          source.postMessage({ type: 'handoff-grant', id: data.id, grant });
+        }
+      }).catch(() => {});
     } else if (data?.type === 'check' && typeof data.id === 'string' && data.id.length === 36) {
       const source = channel;
       void verifySession().then(expires => {

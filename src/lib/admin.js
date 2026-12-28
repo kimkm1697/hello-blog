@@ -8,7 +8,7 @@ import { thumbnail } from './thumbnail';
 import { tags, localImage } from './format';
 import { readingStats, withHistory } from './drafts';
 import { setupReader } from './reader';
-import { watchOwnerPresence } from './owner-presence';
+import { requestTabSession, watchOwnerPresence } from './owner-presence';
 const $ = id => document.getElementById(id);
 const repo = '/repos/kimkm1697/hello-blog';
 const folder = 'src/content/posts';
@@ -495,20 +495,26 @@ async function restoreLogin(){
   if(doc?.panel==='library'||doc?.panel==='settings')$(doc.panel+'-open').click();
   else if(requestedPost)$('library-open').click();
   const previous=savedSession();
-  if(!redirect&&!previous){
+  if(!redirect&&!previous&&!requestedPost){
     try{if(sessionStorage.getItem('studio-expired')){sessionStorage.removeItem('studio-expired');notice('로그인이 만료되었습니다. 내 문서에서 다시 로그인하세요.');}}catch{}
     return;
   }
   lock(true);
   try {
-    const {ticket,expiry}=redirect?await redirect.exchange():previous;
+    if(!redirect&&!previous){
+      $('sync-tip').textContent='다른 탭에 열린 스튜디오의 로그인을 확인하는 중입니다.';
+    }
+    const active=redirect?await redirect.exchange():previous||await requestTabSession();
+    if(!active)return;
+    const {ticket,expiry}=active;
     viaApp=true;token=ticket;
     syncStatus('비공개 초안 불러오는 중…');
     expires=setTimeout(expireLogin,Math.max(1,expiry*1000-Date.now()));
-    const errorCloud=await startCloud().then(()=>false).catch(()=>true);
+    const [cloudResult,postsResult]=await Promise.allSettled([startCloud(),refresh()]);
     if(closing)return;
-    const errors=await refresh();
-    if(errorCloud){syncStatus('동기화 대기 · 연결 확인',true);notice('비공개 저장소 연결을 확인하세요. 새로고침으로 다시 시도할 수 있어요.',true);return;}
+    if(cloudResult.status==='rejected'){syncStatus('동기화 대기 · 연결 확인',true);notice('비공개 저장소 연결을 확인하세요. 새로고침으로 다시 시도할 수 있어요.',true);return;}
+    if(postsResult.status==='rejected')throw postsResult.reason;
+    const errors=postsResult.value;
     if(openRequestedPost())return;
     if(doc&&!local&&!doc.image){
       const match=drafts.find(d=>d.id===doc.id)||remote.find(d=>d.id===doc.id);
