@@ -1,3 +1,4 @@
+import {showImage} from './draft-cloud.js';
 import { shortcuts, slashMenu, fitField } from './writing-tools.js';
 import { Fragment } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
@@ -176,8 +177,7 @@ export function editor(onChange, notice) {
   function previewImage() {
     const path = cardImage($('link-image').value);
     $('card-preview').hidden = !path;
-    if (path) $('card-preview').src = path;
-    else $('card-preview').removeAttribute('src');
+    showImage($('card-preview'),path);
   }
   function selectImage(path) {
     path = cardImage(path);

@@ -197,3 +197,26 @@ dialog textarea{line-height:1.6;resize:vertical}
   #settings input[type=date]{appearance:none;max-width:100%;min-width:0}
 }
 @media (max-width:350px){.studio-nav .wordmark{font-size:15px}.kicker{gap:5px}.publish-bar button{padding-inline:10px}}
+.sync-line{font-size:13px;color:var(--green);display:flex;align-items:center;gap:7px}
+.sync-line:before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:currentColor}
+#sync-tip{margin-top:-3px}
+.private-doc small{color:var(--green)}
+#mobile-sync{display:none;font-size:11px;color:var(--green);white-space:nowrap}
+#mobile-sync.error,.sync-line.error{color:#af422b}
+#save-state.error:before{background-color:currentColor}
+@media(max-width:875px){
+  #mobile-sync{display:inline-flex;align-items:center}
+  #mobile-sync:before{content:"·";padding-right:6px}
+  #save-state{display:none}
+}
+@media(max-width:480px){
+  #cover-shortcut span{display:none}
+  #cover-shortcut{padding:0 5px}
+  #cover-shortcut svg{width:19px;height:19px}
+}
+@media(max-width:389px){.kicker:has(#mobile-sync:not([hidden])) :is(#display-date,.sep){display:none}}
+#resume-draft{display:flex;width:100%;gap:10px;margin:0 0 26px;background:#edf3eb;color:var(--green);font-size:13px;padding:11px 14px;min-height:44px;border-radius:8px}
+#resume-draft span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:#49584d;font-weight:400}
+#resume-draft svg.lucide{height:16px;width:16px}
+#resume-draft:hover{background:#e0ecdd}
+.focused #resume-draft{display:none}

@@ -1,3 +1,4 @@
+import { showImage } from './draft-cloud.js';
 import { localImage } from './format';
 
 const $ = id => document.getElementById(id);
@@ -32,12 +33,12 @@ export function thumbnail(base, onChange, lock, upload) {
   }
   function show() {
     $('cover-shortcut').querySelector('span').textContent=path||pending?'대표 이미지 변경':'대표 이미지';
-    $('thumbnail-preview').src = preview || uploaded.get(path) || path || fallback;
+    showImage($('thumbnail-preview'),preview || uploaded.get(path) || path || fallback);
     $('thumbnail-upload').hidden = !pending;
     $('thumbnail-clear').hidden = $('alt-field').hidden = !pending && !path;
     $('thumbnail-clear').textContent = pending ? '선택 취소' : '대표 이미지 해제';
     $('thumbnail-info').textContent = pending ?
-      (small ? '작은 이미지를 확대했습니다. ' : '') + '아직 공개되지 않았습니다. GitHub 연결 후 업로드하세요.' :
+      (small ? '작은 이미지를 확대했습니다. ' : '') + '‘비공개로 첨부’를 누르면 다른 기기에도 반영됩니다.' :
       path ? '등록된 대표 이미지' : '미등록 시 공유 카드에 기본 이미지를 사용합니다.';
   }
   $('thumbnail-file').onchange = async event => {
@@ -103,7 +104,7 @@ export function thumbnail(base, onChange, lock, upload) {
       onChange();
     },
     collect(meta, publishing=false) {
-      if (pending && publishing) throw new Error('선택한 대표 이미지를 먼저 업로드하거나 선택을 취소하세요.');
+      if (pending && publishing) throw new Error('선택한 대표 이미지를 먼저 첨부하거나 선택을 취소하세요.');
       delete meta.thumbnail;
       delete meta.thumbnailAlt;
       if (active && path) {

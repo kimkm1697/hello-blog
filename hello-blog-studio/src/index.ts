@@ -1,6 +1,7 @@
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { base64url, EncryptJWT, jwtDecrypt } from "jose";
 
+export { DraftShelf } from "./shelf.ts";
 const site = "https://kimkm1697.github.io";
 const callback = site + "/hello-blog/admin/";
 const repo = "/repos/kimkm1697/hello-blog";
@@ -11,7 +12,7 @@ const audience = "hello-blog-studio";
 const cors = {
 	"Access-Control-Allow-Origin": site,
 	"Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-	"Access-Control-Allow-Headers": "Content-Type, Authorization",
+	"Access-Control-Allow-Headers": "Content-Type, Authorization, X-Studio-Assets",
 	"Access-Control-Max-Age": "600",
 	"Cache-Control": "private, no-store",
 	Vary: "Origin",
@@ -21,9 +22,9 @@ const cors = {
 };
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: cors });
 const fail = (message: string, status = 400) => reply({ message }, status);
-function github(path: string, token: string, body?: string) {
+function github(path: string, token: string, body?: string, method = body ? "PUT" : "GET") {
 	return fetch("https://api.github.com" + path, {
-		method: body ? "PUT" : "GET",
+		method,
 		redirect: "error",
 		signal: AbortSignal.timeout(18_000),
 		headers: {
@@ -60,6 +61,9 @@ function isRecord(data: unknown): data is {
 	content?: unknown;
 	message?: unknown;
 	sha?: unknown;
+	id?: unknown;
+	images?: unknown;
+	revision?: unknown;
 } {
 	return !!data && typeof data === "object" && !Array.isArray(data);
 }
@@ -228,6 +232,41 @@ async function service(request: Request) {
 	if (!token) {
 		return fail("session", 401);
 	}
+	if (
+		url.pathname === "/drafts" ||
+		url.pathname.startsWith("/drafts/") ||
+		url.pathname.startsWith("/media/")
+	) {
+		// A revoked GitHub token must not retain access to the draft store, even with an unexpired ticket.
+		const check = await github("/user", token);
+		if (!check.ok) {
+			return fail("verify", check.status === 401 ? 401 : 503);
+		}
+		if ((await check.json<{ id: number }>()).id !== owner) {
+			return fail("owner", 403);
+		}
+		return privateFiles(request, url);
+	}
+	if (request.method === "POST" && url.pathname === "/stage") {
+		// Explicit publish only. A blob has no branch path until the combined commit below.
+		const data = await readJson(request, 11_200_000);
+		if (typeof data?.content !== "string" || !data.content) {
+			return fail("image");
+		}
+		const res = await github(
+			repo + "/git/blobs",
+			token,
+			JSON.stringify({ encoding: "base64", content: data.content }),
+			"POST",
+		);
+		if (!res.ok) {
+			return fail("GitHub", res.status);
+		}
+		return reply({ sha: (await res.json<{ sha: string }>()).sha });
+	}
+	if (request.method === "POST" && url.pathname === "/publish") {
+		return publish(request, token);
+	}
 	if (url.pathname === "/logout" && request.method === "POST") {
 		const end = await fetch("https://api.github.com/applications/" + env.CLIENT_ID + "/token", {
 			method: "DELETE",
@@ -287,3 +326,143 @@ export default {
 		}
 	},
 } satisfies ExportedHandler;
+
+const mediaPattern = /^private-[a-f0-9-]{36}\.(?:jpg|png|webp|gif|avif)$/;
+async function privateFiles(request: Request, url: URL) {
+	const shelf = exports.DraftShelf.getByName("github:" + owner);
+	const { method } = request;
+	if (url.pathname === "/drafts" && method === "GET") {
+		return reply(await shelf.list());
+	}
+	const [, group, id, extra] = url.pathname.split("/");
+	const media = group === "media";
+	if (
+		extra !== undefined ||
+		!id ||
+		!(media ? mediaPattern : /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,179}$/).test(id)
+	) {
+		return fail("path", 404);
+	}
+	const name = group + "/" + id;
+	if (method === "GET") {
+		const file = await shelf.read(name);
+		if (!file) {
+			return fail("missing", 404);
+		}
+		return new Response(file.data, {
+			headers: {
+				...cors,
+				"Content-Type": "application/octet-stream",
+				"X-Revision": String(file.rev),
+				"Access-Control-Expose-Headers": "X-Revision",
+			},
+		});
+	}
+	if (method !== "PUT") {
+		return fail("method", 405);
+	}
+	const base = url.searchParams.get("base"),
+		op = url.searchParams.get("op") || "";
+	if (
+		base === null ||
+		!/^\d{1,10}$/.test(base) ||
+		!/^[-a-f0-9]{36}$/.test(op) ||
+		(media && base !== "0")
+	) {
+		return fail("revision");
+	}
+	const refs = (request.headers.get("X-Studio-Assets") || "").split(",").filter(Boolean);
+	if (refs.length > 150 || refs.some((v) => !mediaPattern.test(v)) || (media && refs.length)) {
+		return fail("assets");
+	}
+	const size = Number(request.headers.get("content-length"));
+	const limit = media ? 8_388_640 : 4_194_304;
+	if (size > limit) {
+		return fail("size", 413);
+	}
+	const bytes = await request.arrayBuffer();
+	if (bytes.byteLength > limit) {
+		return fail("size", 413);
+	}
+	const deleted = !media && url.searchParams.get("delete") === "yes";
+	if (deleted ? bytes.byteLength !== 0 || refs.length > 0 : bytes.byteLength < 28) {
+		return fail("size", 400);
+	}
+	const result = await shelf.write(name, Number(base), op, bytes, refs);
+	return reply(result, result.status);
+}
+
+// Publish an article and its selected media in a single, non-forced update of main.
+// Never take a repository, git ref, source path, or arbitrary tree entry from a client.
+async function publish(request: Request, token: string) {
+	const data = await readJson(request, 1_520_000);
+	if (
+		!data ||
+		typeof data.id !== "string" ||
+		!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,179}$/.test(data.id) ||
+		typeof data.message !== "string" ||
+		!data.message ||
+		data.message.length > 240 ||
+		typeof data.content !== "string" ||
+		!data.content ||
+		!Array.isArray(data.images) ||
+		data.images.length > 150 ||
+		(data.sha !== null && (typeof data.sha !== "string" || !/^[0-9a-f]{40}$/.test(data.sha)))
+	) {
+		return fail("payload");
+	}
+	const rel = "src/content/posts/" + data.id + ".md";
+	const tree: Array<{ path: string; mode: string; type: string; sha: string }> = [];
+	for (const item of data.images) {
+		if (typeof item !== "string") {
+			return fail("image");
+		}
+		const match = /^(photo-[a-f0-9-]{36}\.(?:jpg|png|webp|gif|avif)):([0-9a-f]{40})$/.exec(item);
+		if (!match) {
+			return fail("image");
+		}
+		tree.push({ path: "public/images/" + match[1], mode: "100644", type: "blob", sha: match[2] });
+	}
+	const shelf = exports.DraftShelf.getByName("github:" + owner);
+	if ((await shelf.revision("drafts/" + data.id)) !== data.revision) {
+		return fail("revision", 409);
+	}
+	const head = await github(repo + "/git/ref/heads/main", token);
+	if (!head.ok) {
+		return fail("head", head.status);
+	}
+	const parent = (await head.json<{ object: { sha: string } }>()).object.sha;
+	const current = await github(contents + rel + "?ref=" + parent, token);
+	if (current.status !== 404 && !current.ok) {
+		return fail("existing", current.status);
+	}
+	if ((current.ok ? (await current.json<{ sha: string }>()).sha : null) !== data.sha) {
+		return fail("changed", 409);
+	}
+	const commit = await github(repo + "/git/commits/" + parent, token);
+	if (!commit.ok) {
+		return fail("commit", commit.status);
+	}
+	const baseTree = (await commit.json<{ tree: { sha: string } }>()).tree.sha;
+	const create = async (path: string, record: object) => {
+		const result = await github(repo + "/git/" + path, token, JSON.stringify(record), "POST");
+		if (!result.ok) {
+			throw new Error("GitHub write failed");
+		}
+		return (await result.json<{ sha: string }>()).sha;
+	};
+	const sha = await create("blobs", { content: data.content, encoding: "base64" });
+	tree.push({ path: rel, mode: "100644", type: "blob", sha });
+	const root = await create("trees", { base_tree: baseTree, tree });
+	const next = await create("commits", { tree: root, message: data.message, parents: [parent] });
+	if ((await shelf.revision("drafts/" + data.id)) !== data.revision) {
+		return fail("revision", 409);
+	}
+	const updated = await github(
+		repo + "/git/refs/heads/main",
+		token,
+		JSON.stringify({ sha: next, force: false }),
+		"PATCH",
+	);
+	return updated.ok ? reply({ content: { sha } }) : fail("update", updated.status);
+}

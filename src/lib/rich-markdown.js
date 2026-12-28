@@ -1,3 +1,4 @@
+import { privateImage,privateName } from './draft-cloud.js';
 import MarkdownIt from 'markdown-it';
 import { Schema } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
@@ -13,7 +14,8 @@ const card = {
     copy.push(['span', {class:'card-domain'}, webUrl(attrs.url)?.hostname + ' ↗']);
     const dom = ['div', {class:'link-card', title:'두 번 눌러 링크 카드 수정'}, copy];
     const src = cardImage(attrs.image);
-    if (src) dom.push(['img', {src, alt:'',referrerpolicy:'no-referrer'}]);
+    if (privateName(src)) dom.push(privateImage(src,''));
+    else if (src) dom.push(['img', {src, alt:'',referrerpolicy:'no-referrer'}]);
     return dom;
   }
 };
@@ -27,7 +29,12 @@ const marks = common.spec.marks.addToStart('underline', {
   toDOM:mark => ['span', {class:'ink-' + mark.attrs.color}, 0]
 });
 export const schema = new Schema({
-  nodes:common.spec.nodes.append({...tableNodes({tableGroup:'block',cellContent:'paragraph'}),card}),
+  nodes:common.spec.nodes.update('image',{
+    ...common.spec.nodes.get('image'),
+    toDOM(node){
+      return privateName(node.attrs.src) ? privateImage(node.attrs.src,node.attrs.alt) : common.nodes.image.spec.toDOM(node);
+    }
+  }).append({...tableNodes({tableGroup:'block',cellContent:'paragraph'}),card}),
   marks
 });
 

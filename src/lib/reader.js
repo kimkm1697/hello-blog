@@ -1,3 +1,4 @@
+import { showImage,privateImage,privateName } from './draft-cloud.js';
 import { DOMSerializer } from 'prosemirror-model';
 import { schema } from './rich-markdown';
 import { cardImage, webUrl } from './format';
@@ -9,6 +10,7 @@ const renderer = new DOMSerializer({
   ...defaults.nodes,
   image({attrs}) {
     const src = cardImage(attrs.src);
+    if(privateName(src))return privateImage(src,attrs.alt);
     return src ? ['img',{src,alt:attrs.alt || '',referrerpolicy:'no-referrer'}] : ['span',attrs.alt || '사진'];
   },
   card(node) {
@@ -47,7 +49,7 @@ export function setupReader(writing, hero, notice) {
       const src = hero.preview();
       $('reader-hero').hidden = !src;
       if (src) {
-        $('reader-hero').src = src;
+        showImage($('reader-hero'),src);
         $('reader-hero').alt = $('thumbnail-alt').value;
       } else $('reader-hero').removeAttribute('src');
       resize(innerWidth < 600 ? 'mobile' : 'desktop');

@@ -38,6 +38,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 	let id = 1;
 	let count = 1;
 	let forwarded: unknown;
+	const gitWrites: Array<string> = [];
 	const testEnv = {
 		CLIENT_ID: "unit",
 		CLIENT_SECRET: "mock-secret",
@@ -69,6 +70,13 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 			};
 		} else if (url.pathname === "/user/installations/2/repositories") {
 			response = { total_count: count, repositories: [{ id: 1_512_505_623 }] };
+		} else if (url.pathname.includes("/git/")) {
+			if (opts?.body) {
+				gitWrites.push(url.pathname + " " + String(opts.body));
+			}
+			response = { object: { sha: "parent" }, tree: { sha: "base" }, sha: "a".repeat(40) };
+		} else if (url.pathname === path + "src/content/posts/new.md") {
+			return Promise.resolve(new Response(null, { status: 404 }));
 		} else if (url.pathname === "/applications/unit/token") {
 			response = {};
 		} else if (url.pathname === path + "src/content/posts/post.md" && opts?.method === "PUT") {
@@ -98,6 +106,67 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		const data = await signed.json<{ ticket: string }>();
 		expect(JSON.stringify(data)).not.toContain(token);
 		const headers = { origin, Authorization: "Bearer " + data.ticket };
+		const index = await worker.fetch(new Request("https://example.com/drafts", { headers }));
+		expect(index.status).toBe(200);
+		expect(index.headers.get("Cache-Control")).toContain("no-store");
+		id = 1;
+		expect(
+			(await worker.fetch(new Request("https://example.com/drafts", { headers }))).status,
+		).toBe(403);
+		id = 46_196_127;
+		expect(
+			(await worker.fetch(new Request("https://example.com/drafts", { headers: { origin } })))
+				.status,
+		).toBe(401);
+		const url = "https://example.com/drafts/integration";
+		const op = crypto.randomUUID();
+		const img = "private-" + crypto.randomUUID() + ".webp";
+		const bytes = new Uint8Array(65).fill(17);
+		const save = (path: string, extra = {}) =>
+			worker.fetch(
+				new Request("https://example.com/" + path + "?base=0&op=" + op, {
+					method: "PUT",
+					headers: { ...headers, ...extra },
+					body: bytes,
+				}),
+			);
+		expect((await save("media/" + img)).status).toBe(200);
+		expect((await save("drafts/integration", { "X-Studio-Assets": img })).status).toBe(200);
+		const load = await worker.fetch(new Request(url, { headers }));
+		expect(load.headers.get("X-Revision")).toBe("1");
+		expect(new Uint8Array(await load.arrayBuffer())).toEqual(bytes);
+		expect(
+			(
+				await worker.fetch(
+					new Request(url + "?delete=yes&base=1&op=" + crypto.randomUUID(), {
+						method: "PUT",
+						headers,
+					}),
+				)
+			).status,
+		).toBe(200);
+		expect((await worker.fetch(new Request(url, { headers }))).status).toBe(404);
+		const publish = (revision: number) =>
+			worker.fetch(
+				new Request("https://example.com/publish", {
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						id: "new",
+						sha: null,
+						revision,
+						message: "Publish",
+						content: "YQ==",
+						images: ["photo-" + crypto.randomUUID() + ".jpg:" + "c".repeat(40)],
+					}),
+				}),
+			);
+		expect((await publish(1)).status).toBe(409);
+		expect(gitWrites).toHaveLength(0);
+		expect((await publish(0)).status).toBe(200);
+		expect(gitWrites[1]).toContain("public/images/photo-");
+		expect(gitWrites[1]).toContain("src/content/posts/new.md");
+		expect(gitWrites[3]).toContain('"force":false');
 		const put = (branch: string) =>
 			worker.fetch(
 				new Request("https://example.com" + path + "src/content/posts/post.md", {
@@ -118,4 +187,25 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 		mock.mockRestore();
 		Object.assign(env, old);
 	}
+});
+it("keeps each author's SQLite shelf private and rejects stale writes and stale deletions", async () => {
+	const a = exports.DraftShelf.getByName("author-A"),
+		b = exports.DraftShelf.getByName("author-B");
+	const bytes = new Uint8Array(750_000).fill(27).buffer;
+	const first = await a.write("drafts/one", 0, "one", bytes, []);
+	expect(first.status).toBe(200);
+	expect((await a.write("drafts/one", 0, "one", bytes, [])).rev).toBe(1);
+	expect((await a.write("drafts/one", 0, "two", bytes, [])).status).toBe(409);
+	expect((await a.read("drafts/one"))?.data.byteLength).toBe(750_000);
+	expect((await b.list()).items).toHaveLength(0);
+	expect((await b.list()).key).not.toBe((await a.list()).key);
+	const updates = await Promise.all(
+		["A", "B"].map((op) => a.write("drafts/one", 1, op, bytes, [])),
+	);
+	expect(updates.map((r) => r.status).toSorted((a, b) => a - b)).toEqual([200, 409]);
+	expect((await a.write("drafts/one", 1, "del", new ArrayBuffer(0), [])).status).toBe(409);
+	expect((await a.write("drafts/one", 2, "del", new ArrayBuffer(0), [])).status).toBe(200);
+	expect(await a.read("drafts/one")).toBeNull();
+	expect((await a.write("drafts/one", 0, "stale", bytes, [])).status).toBe(409);
+	expect((await a.list()).items[0].removed).toBe(1);
 });

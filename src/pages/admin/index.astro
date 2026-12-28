@@ -49,20 +49,22 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
     <div class="drawer-heading"><a href={base + '/'} target="_blank" rel="noopener">Kevin’s Notes <ArrowUpRight/></a><button class="icon" data-close aria-label="닫기"><X/></button></div>
     <section class="drawer-content">
       <div class="side-head"><h2>내 문서</h2><button type="button" id="refresh" class="text-button" disabled>새로고침</button></div>
+      <p class="sync-line" id="sync-line" role="status" hidden></p>
       <div class="new-items">
         <button type="button" data-new="article"><FilePlus2 />새 글</button>
         <button type="button" data-new="review"><BookOpen />책 후기</button>
         <button type="button" data-new="reading-log"><NotebookPen />독서 기록</button>
       </div>
       <button id="library-connect" type="button" class="secondary">GitHub로 로그인</button>
+      <p id="sync-tip" class="small"></p>
       <div class="search"><Search/><input type="search" id="search" placeholder="제목으로 찾기" aria-label="제목으로 찾기" /></div>
       <label class="sr-only" for="filter">문서 필터</label>
-      <select id="filter"><option value="all">모든 문서</option><option value="article">일반 글</option><option value="review">책 후기</option><option value="reading-log">독서 기록</option><option value="local">로컬 초안</option></select>
+      <select id="filter"><option value="all">모든 문서</option><option value="article">일반 글</option><option value="review">책 후기</option><option value="reading-log">독서 기록</option><option value="local">미발행 초안</option></select>
       <div id="documents" class="documents" aria-label="편집할 글"></div>
       <div class="backup">
-        <button type="button" class="text-button" id="export">로컬 초안 백업</button>
+        <button type="button" class="text-button" id="export">초안 백업</button>
         <label class="text-button import-label" for="import">백업 가져오기</label><input class="sr-only" type="file" id="import" accept=".json,application/json" />
-        <p>로컬 초안은 이 브라우저에만 남습니다. 브라우저 데이터를 지우기 전에 백업하세요.</p>
+        <p>백업 파일에는 원고와 이전 버전이 평문으로 담깁니다. 사진은 포함되지 않으니 파일을 안전하게 보관하세요.</p>
       </div>
 
 
@@ -70,9 +72,10 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
   </dialog>
   <form id="editor-form">
     <section class="manuscript" aria-label="글 편집기">
+      <button type="button" id="resume-draft" hidden><History/><b>이어서 작성</b><span></span><ArrowRight/></button>
       <div class="kicker">
         <button type="button" id="board" title="게시판과 날짜 변경"><span id="board-name">Journal</span><ChevronDown/></button>
-        <span class="sep">·</span><span id="display-date"></span>
+        <span class="sep">·</span><span id="display-date"></span><span id="mobile-sync" hidden></span>
         <button type="button" id="cover-shortcut"><Photo/><span>대표 이미지</span></button>
       </div>
       <textarea rows="1" id="title" aria-label="제목" required maxlength="140" placeholder="제목을 입력하세요"></textarea>
@@ -152,25 +155,25 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
           <div><label for="book-genre">책 분야</label><select id="book-genre">{bookGenres.map(g=><option value={g.id}>{g.label}</option>)}</select></div>
           <div><label for="book-cover">책 표지 (선택)</label>
             <div class="cover-field"><input id="book-cover" placeholder="표지를 업로드하세요" maxlength="300" /><input class="sr-only" id="cover-image" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled /><label id="cover-upload-label" for="cover-image" class="upload-btn cover-upload">표지 업로드</label></div>
-            <p class="small">표지 파일은 업로드 즉시 공개됩니다. 사용 권한이 있는 이미지를 선택하세요.</p>
+            <p class="small">표지는 비공개로 저장되고 후기를 발행할 때 함께 공개됩니다.</p>
           </div>
         </div>
         <div id="log-fields" class="two" hidden>
           <div><label for="parent">연결할 책</label><select id="parent"></select></div>
           <div><label for="progress">읽은 범위 / 진도</label><input id="progress" placeholder="예: 1장 · 10–45쪽" maxlength="120" /></div>
         </div>
-        <p id="reading-note" class="small" hidden>책 후기를 먼저 로컬 초안으로 저장한 뒤 독서 기록을 연결할 수 있습니다. 후기와 기록은 각각 공개할 수 있습니다.</p>
+        <p id="reading-note" class="small" hidden>책 후기를 먼저 초안으로 저장한 뒤 독서 기록을 연결할 수 있습니다. 후기와 기록은 각각 공개할 수 있습니다.</p>
         <label for="tags">태그 (쉼표 구분)</label><input id="tags" placeholder="Product, Data" maxlength="300" />
         <section id="thumbnail-fields">
           <div class="field-title"><strong>대표 이미지</strong><span class="small">목록 · 본문 · LinkedIn</span></div>
           <div class="thumbnail-controls">
             <input class="sr-only" id="thumbnail-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" />
             <label class="upload-btn cover-upload" for="thumbnail-file">이미지 선택</label>
-            <button type="button" id="thumbnail-upload" hidden>대표 이미지 업로드</button>
+            <button type="button" id="thumbnail-upload" hidden>비공개로 첨부</button>
             <button type="button" id="thumbnail-clear" class="text-button" hidden>선택 해제</button>
           </div>
           <p class="small" id="thumbnail-info"></p>
-          <p class="small">중앙을 기준으로 1,200 × 630으로 맞춥니다. 업로드하면 사진은 즉시 공개됩니다.</p>
+          <p class="small">중앙을 기준으로 1,200 × 630으로 맞춥니다. 비공개로 첨부한 사진은 발행할 때 공개됩니다.</p>
           <div id="alt-field" hidden><label for="thumbnail-alt">이미지 설명</label><input id="thumbnail-alt" maxlength="160" placeholder="이미지에 담긴 내용을 설명해 주세요" /></div>
           <details id="preview-box">
             <summary>LinkedIn 공유 미리보기</summary>
@@ -193,7 +196,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
   <section class="auth-box" id="auth-panel" hidden>
 
     <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Fine-grained personal access token 만들기 ↗</a></p>
-    <p><strong>hello-blog</strong> 저장소만 선택하고 Contents 권한을 <strong>Read and write</strong>로 설정하세요. 만료일을 설정하세요. 토큰은 이 탭의 메모리에만 보관하며 저장하거나 글에 포함하지 않습니다.</p>
+    <p><strong>hello-blog</strong> 저장소만 선택하고 Contents 권한을 <strong>Read and write</strong>로 설정하세요. 만료일을 설정하세요. 토큰은 이 탭의 메모리에만 보관합니다. 토큰 연결에서는 비공개 동기화와 사진 첨부를 이용할 수 없습니다.</p>
     <label for="token">GitHub 토큰</label>
     <div class="auth-input"><input type="password" id="token" autocomplete="off" placeholder="github_pat_…" spellcheck="false" /><button type="button" id="connect">연결</button></div>
     <p class="small">관리자 화면의 주소 자체는 공개됩니다. GitHub 권한이 있어야 저장할 수 있습니다. 이 저장소의 글·사진·변경 이력은 공개됩니다.</p>
@@ -207,17 +210,17 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
       <div class="drawer-heading"><strong>글쓰기 옵션</strong><button class="icon" type="button" data-close aria-label="닫기"><X/></button></div>
       <div class="drawer-content">
         <h3>현재 초안</h3>
-        <button type="button" id="local-save"><Save/>이 브라우저에 저장 <small>⌘ / Ctrl + S</small></button>
+        <button type="button" id="local-save"><Save/>초안 저장 <small>⌘ / Ctrl + S</small></button>
         <button type="button" id="download-md"><FileDown/>Markdown 다운로드</button>
         <button type="button" class="danger" id="discard" hidden>로컬 초안 삭제</button>
-        <p class="small">초안과 이전 버전은 현재 브라우저에 저장됩니다. 내 문서에서 백업할 수 있습니다.</p>
+        <p class="small">GitHub로 로그인하면 초안과 이전 버전이 자동 동기화됩니다. 로그인 전에는 현재 브라우저에만 저장됩니다.</p>
         <h3>링크 카드</h3>
         <div id="paste-options">
           <label><input type="checkbox" id="auto-card" checked /> 빈 줄에 URL 붙여넣어 카드 만들기</label>
           <span class="small">외부 공개 주소는 내 Cloudflare Worker로 조회합니다. 비공개 링크는 붙여넣기 전에 꺼 주세요.</span>
         </div>
 
-        <h3>이미지</h3><p class="small">GitHub 연결 후 사진을 올릴 수 있습니다. 업로드한 파일은 글을 발행하기 전에도 공개됩니다.</p>
+        <h3>이미지</h3><p class="small">GitHub로 로그인하면 사진을 비공개로 첨부할 수 있습니다. 글을 발행할 때 본문과 함께 공개됩니다.</p>
       </div>
     </dialog>
   </form>
@@ -249,7 +252,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
       <label for="link-image">오른쪽 이미지</label>
       <select id="link-image"><option value="">이미지 없이 표시</option>{images.map(path => <option value={path}>{path.split('/').pop()}</option>)}</select>
       <input class="sr-only" id="card-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled />
-      <label for="card-file" class="text-button upload-btn" id="card-upload-label">새 사진 업로드 · 즉시 공개</label>
+      <label for="card-file" class="text-button upload-btn" id="card-upload-label">비공개 사진 첨부</label>
       <img id="card-preview" alt="" hidden />
     </div>
     <p class="small" role="alert" id="dialog-error"></p>
