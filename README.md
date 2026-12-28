@@ -32,7 +32,7 @@ tags: [Product]
 
 - Home: 최근 글 및 카테고리
 - Articles: 일반 글 전체 및 카테고리별 상단 탭 (Books 제외)
-- Books: 책 제목·저자·후기 작성 날짜·카테고리 목록, 분야별 필터, 제목·저자 검색, 연결된 공개 독서 기록
+- Books: 책 제목·저자·후기 작성 날짜·카테고리 목록과 표지 앨범, 분야별 필터, 제목·저자 검색, 연결된 공개 독서 기록
 - Projects: 프로젝트 소개
 - About: 블로그 소개
 
@@ -44,14 +44,24 @@ tags: [Product]
 
 배포 후 `/hello-blog/admin/`에서 글 작성·수정, 게시판 선택, 기존 공개 글 불러오기, 사진 업로드, 책 후기와 날짜별 독서 기록을 관리합니다.
 
-1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens에서 토큰을 생성합니다.
-2. Repository access는 **Only select repositories → hello-blog**, Repository permissions는 **Contents: Read and write**만 지정합니다. 만료일을 설정하세요.
-3. ‘발행 설정 → GitHub 연결’에서 토큰을 입력합니다. 토큰은 탭 메모리에만 보관되며 새로고침하면 다시 연결해야 합니다. 토큰을 코드, 채팅, 마크다운 파일에 저장하지 마세요.
+1. **내 문서** 또는 **발행 설정**에서 **GitHub로 로그인**을 누릅니다. 소유자 계정으로 승인하면 같은 탭에 돌아옵니다. 글 작성과 로컬 저장에는 로그인이 필요 없습니다.
+2. 로그인 전의 초안과 선택한 대표 이미지는 같은 탭으로 복귀할 때 복원됩니다. GitHub 로그인 상태만으로 글이 발행되지는 않습니다. 내용을 확인한 뒤 **GitHub에 발행**을 누르세요.
+3. 로그인 세션은 탭에서 새로고침해도 유지되며 최대 약 8시간 후 만료됩니다. 탭을 닫거나 만료되면 다시 GitHub로 로그인하세요. 공용 기기에서는 발행 설정에서 로그아웃하세요. 연결 장애 시 **개인 토큰으로 연결**에서 hello-blog만 선택한 만료 기한이 있는 fine-grained 토큰(Contents 읽기 및 쓰기)을 사용할 수 있습니다. 수동 입력한 토큰은 새로고침 시 사라집니다.
 4. 글과 후기를 로컬 초안으로 먼저 저장하고, 공개할 글만 GitHub에 발행합니다. 업로드한 사진은 즉시 공개되므로 개인 정보나 파일의 위치 메타데이터에 주의하세요.
 5. 공개 글의 수정은 현재 파일 SHA를 사용합니다. 외부 변경으로 충돌하면 초안을 백업하고 최신 파일을 다시 불러온 후 수정해야 합니다.
 6. 책 후기 초안을 먼저 만들고 독서 기록을 연결하세요. 후기를 발행한 뒤 각 기록을 선택적으로 발행하면 공개 후기 페이지 하단에 날짜순으로 기록이 붙습니다.
 
 **비공개 초안 및 독서 기록**은 브라우저 로컬 저장소에만 남으며 계정이나 기기 간 동기화되지 않습니다. 관리자 페이지에서 JSON 백업을 내보내고 가져올 수 있습니다. 공개 저장소에는 비밀 정보나 비공개 메모를 커밋하지 마세요. 관리자 페이지 자체는 공개 주소지만 GitHub API는 유효한 쓰기 권한을 요구합니다.
+
+### 휴대폰에서 작성하기
+
+Safari 또는 Chrome에서 [관리자 페이지](https://kimkm1697.github.io/hello-blog/admin/)를 열면 됩니다. iPhone은 공유 메뉴, Android Chrome은 오른쪽 위 메뉴에서 홈 화면에 추가할 수 있습니다. 로그인과 작성은 같은 브라우저 탭에서 이어가세요. GitHub 모바일 앱은 선택 사항입니다. 편집 도구를 옆으로 밀면 사진과 링크 카드, 표 등을 넣을 수 있습니다. 기기를 옮길 때는 내 문서의 로컬 초안 백업과 백업 가져오기를 사용하세요.
+
+### GitHub 로그인 운영
+
+별도 `hello-blog-studio` Worker가 비공개 GitHub App의 웹 인증 코드와 PKCE 검증값을 교환합니다. 계정 ID와 선택한 저장소 ID를 검사합니다. 설치 대상은 **Only select repositories → kimkm1697/hello-blog** 하나이며 권한은 Contents 읽기 및 쓰기와 기본 Metadata 읽기입니다. OAuth 콜백은 `https://kimkm1697.github.io/hello-blog/admin/`입니다. 브라우저는 암호화된 임시 세션을 sessionStorage에 보관합니다. Worker는 main의 Markdown 글과 업로드 이미지 경로만 허용합니다.
+
+Cloudflare의 비밀 변수 `CLIENT_ID`, `CLIENT_SECRET`, `SESSION_KEY`(임의의 32바이트를 base64url로 인코딩)를 설정하세요. 비밀값은 Git이나 브라우저 코드에 넣지 않습니다. `hello-blog-studio`에서 `npm ci`, `npm run check`, `npm test`, `npm run deploy` 순으로 별도 배포합니다. 로그인 Worker는 링크 카드 Worker와 독립적입니다.
 
 ### 콘텐츠 종류
 
@@ -59,7 +69,7 @@ tags: [Product]
 - 독서 후기: `kind: review`, `category: reading`, `bookTitle`, `bookAuthor`, `bookGenre` (분야, 생략 시 Other), `bookCover` (선택, 업로드한 이미지 경로).
 - 날짜별 기록: `kind: reading-log`, `category: reading`, `parent: <후기 파일명에서 .md를 뺀 ID>`, `progress`. 메뉴와 전체 글 목록에는 독립적으로 나타나지 않고 해당 후기 아래에 표시합니다.
 
-Books는 `/hello-blog/books/`에서 탐색할 수 있습니다. 책 후기 편집기의 분야 선택 및 표지 업로드를 이용하세요. 표지는 선택 항목이며 등록하면 후기 상세 페이지에 표시됩니다. 독서 기록은 연결된 후기 아래에만 나타납니다.
+Books는 `/hello-blog/books/`에서 탐색할 수 있습니다. 책 후기 편집기의 분야 선택 및 표지 업로드를 이용하세요. 표지는 선택 항목이며 등록하면 앨범과 후기 상세 페이지에 표시됩니다. [목록](https://kimkm1697.github.io/hello-blog/books/?view=list)과 [앨범](https://kimkm1697.github.io/hello-blog/books/?view=album)을 바꿔도 검색어와 분야가 유지됩니다. 보기를 선택하면 브라우저가 기억합니다. 표지는 한 높이에 원본 비율로 맞추며 표지가 없으면 책 제목과 저자를 표시합니다. 독서 기록은 연결된 후기 아래에만 나타납니다.
 
 ### 글쓰기 화면
 

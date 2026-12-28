@@ -64,6 +64,27 @@ export function thumbnail(base, onChange, lock, upload) {
   $('thumbnail-upload').onclick = () => upload(pending,'thumbnail');
   return {
     get pending() {return !!pending;},
+    // Keep an unuploaded JPEG on this device during the GitHub round trip only.
+    async snapshot() {
+      if(!pending)return;
+      const reader=new FileReader();
+      const image=await new Promise((resolve,reject)=>{
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(Error('대표 이미지를 임시 저장할 수 없습니다.'));
+        reader.readAsDataURL(pending);
+      });
+      return {image,small,alt:$('thumbnail-alt').value};
+    },
+    restore(snapshot) {
+      if(!snapshot?.image?.startsWith('data:image/jpeg;base64,'))return;
+      const bytes=Uint8Array.from(atob(snapshot.image.split(',')[1]),c=>c.charCodeAt(0));
+      pending=new Blob([bytes],{type:'image/jpeg'});
+      small=snapshot.small;
+      preview=URL.createObjectURL(pending);
+      $('thumbnail-alt').value=snapshot.alt;
+      $('preview-box').open=true;
+      show();
+    },
     preview() {return active ? preview || uploaded.get(path) || path : '';},
     open(meta) {
       resetPending();

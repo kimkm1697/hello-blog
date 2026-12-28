@@ -1,3 +1,4 @@
+import { studioApi, startLogin, readRedirect, savedSession, clearSession, logout } from './github-login';
 import { fitField, initDesk } from './writing-tools';
 import { parse, stringify } from 'yaml';
 import { categories, bookGenres } from './categories';
@@ -17,6 +18,7 @@ const allowedIds = categories.map(c=>c.id);
 const allowedBookGenres = bookGenres.map(g=>g.id);
 const slugPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,179}$/;
 let token = '', remote = [], drafts = [], current, busy = false, dirty = false;
+let viaApp=false, leaving=false, expires;
 let saveTimer, countTimer, storageConflict = false;
 function markDirty() {
   dirty=true;
@@ -62,7 +64,10 @@ function persist(next) {
   localStorage.setItem(storageKey,JSON.stringify(next));drafts=next;
 }
 function status() {
-  $('connection-status').textContent=token?'GitHub 연결됨':'연결되지 않음';
+  $('connection-status').textContent=token?'kimkm1697 · 연결됨':'로그인하면 발행할 수 있어요';
+  $('github-login').hidden=!!token;
+  $('publish').hidden=!token;
+  $('library-connect').disabled=$('github-login').disabled=busy;
   $('library-connect').hidden=!!token;
   $('upload-label').title=token?'사진 업로드 · 즉시 공개':'사진 업로드를 위해 GitHub 연결';
   $('connect-open').hidden=!!token; $('disconnect').hidden=!token;
@@ -99,11 +104,15 @@ function decode64(value){return new TextDecoder().decode(Uint8Array.from(atob(va
 async function api(path,options={}) {
   if(!token)throw new Error('먼저 GitHub에 연결하세요.');
   if(path!=='/user'&&!path.startsWith(repo))throw new Error('허용되지 않은 요청입니다.');
-  const response=await fetch('https://api.github.com'+path,{method:options.method||'GET',
-    headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28',...(options.body?{'Content-Type':'application/json'}:{})},
+  const response=await fetch((viaApp?studioApi:'https://api.github.com')+path,{method:options.method||'GET',
+    headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,...(viaApp?{}:{'X-GitHub-Api-Version':'2022-11-28'}),...(options.body?{'Content-Type':'application/json'}:{})},
     body:options.body?JSON.stringify(options.body):undefined,redirect:'error',cache:'no-store',credentials:'omit'});
   const result=await response.json();
   if(!response.ok) {
+    if(response.status===401&&viaApp){
+      clearLogin();
+      throw Error('로그인이 만료되었습니다. 초안을 유지한 채 다시 로그인하세요.');
+    }
     if(response.status===401)throw new Error('토큰이 유효하지 않거나 만료되었습니다. 연결을 해제하고 새 토큰으로 연결하세요.');
     if(response.status===403)throw new Error('GitHub 권한이 부족합니다. hello-blog의 Contents Read and write 권한과 만료일을 확인하세요.');
     if(response.status===409||response.status===422)throw new Error('파일이 다른 곳에서 변경되었거나 이름이 충돌합니다. 로컬 초안을 백업하고 최신 글을 다시 불러오세요.');
@@ -273,8 +282,56 @@ function saveDraft(manual) {
 function saveLocal() {
   if(saveDraft(true))notice('이 브라우저에 초안을 저장했습니다. 공개되지 않으며 다른 기기와 자동 동기화되지 않습니다.');
 }
+function clearLogin(){
+  clearTimeout(expires);
+  clearSession();
+  viaApp=false;token='';remote=[];$('token').value='';
+  renderDocuments();renderParents($('parent').value);status();
+}
+async function restoreLogin(){
+  const redirect=readRedirect();
+  const doc=redirect?.document;
+  const local=drafts.find(d=>d.id===doc?.id);
+  open(local||defaultDoc(doc&&Object.hasOwn(kinds,doc.kind)?doc.kind:'article'));
+  if(doc?.image)hero.restore(doc.image);
+  if(doc?.panel==='library'||doc?.panel==='settings')$(doc.panel+'-open').click();
+  const previous=savedSession();
+  if(!redirect&&!previous)return;
+  lock(true);
+  try {
+    const {ticket,expiry}=redirect?await redirect.exchange():previous;
+    viaApp=true;token=ticket;
+    expires=setTimeout(()=>{
+      if(!viaApp)return;
+      clearLogin();
+      notice('로그인이 만료되었습니다. 발행 전에 다시 로그인하세요.');
+    },Math.max(1,expiry*1000-Date.now()));
+    const errors=await refresh();
+    if(doc&&!local&&!doc.image){
+      const match=remote.find(d=>d.id===doc.id);
+      if(match)open(match);
+    }
+    if(redirect&&!errors)notice('GitHub에 로그인했습니다. 발행할 내용을 확인하세요.');
+  }catch(e){notice(e.message||'GitHub 로그인에 실패했습니다.',true);}
+  finally{lock(false);}
+}
+$('github-login').onclick=async()=>{
+  if(busy||token)return;
+  if(writing.resolving)return notice('링크 정보를 불러온 후 로그인하세요.');
+  if(storageConflict||!saveDraft(false))return notice('초안을 저장할 수 없습니다. 백업 후 다시 로그인하세요.',true);
+  lock(true);
+  try {
+    const doc={id:current.id,kind:current.meta.kind,panel:document.querySelector('.drawer[open]')?.id,image:await hero.snapshot()};
+    leaving=true;
+    await startLogin(doc);
+  }catch(e){leaving=false;lock(false);notice(e.message||'로그인 페이지를 열 수 없습니다.',true);}
+};
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&leaving){leaving=false;lock(false);readRedirect();}
+  if(e.persisted&&viaApp&&!savedSession())clearLogin();
+});
 async function connect() {
-  if(busy)return;
+  if(busy||token)return;
   let candidate=$('token').value.trim();$('token').value='';
   if(!candidate){notice('토큰을 입력하세요.',true);return;}
   token=candidate;candidate='';lock(true);
@@ -339,7 +396,14 @@ async function importBackup(file){
 }
 $('connect-open').addEventListener('click',()=>{$('auth-panel').hidden=!$('auth-panel').hidden;if(!$('auth-panel').hidden)$('token').focus();});
 $('connect').addEventListener('click',connect);
-$('disconnect').addEventListener('click',()=>{token='';remote=[];$('token').value='';renderDocuments();renderParents($('parent').value);status();notice('GitHub 연결을 해제했습니다. 로컬 초안은 유지됩니다.');});
+$('disconnect').addEventListener('click',async()=>{
+  if(busy)return;
+  const ticket=viaApp?token:null;
+  lock(true);clearLogin();
+  const revoked=!ticket||await logout(ticket);
+  lock(false);
+  notice(revoked?'로그아웃했습니다. 로컬 초안은 유지됩니다.':'이 탭에서 로그아웃했습니다. GitHub 세션 해제 여부는 확인하지 못했습니다.',!revoked);
+});
 $('refresh').addEventListener('click',async()=>{lock(true);try{const errors=await refresh();if(!errors)notice('저장소의 최신 목록을 불러왔습니다. 편집 중인 문서는 그대로 유지됩니다.');}catch(e){notice(e.message,true);}finally{lock(false);}});
 $('filter').addEventListener('change',renderDocuments);
 document.querySelectorAll('[data-new]').forEach(btn=>btn.addEventListener('click',()=>{if(canNavigate())open(defaultDoc(btn.dataset.new));}));
@@ -362,7 +426,7 @@ $('card-file').addEventListener('change',e=>{const file=e.target.files[0];e.targ
 $('export').addEventListener('click',exportBackup);
 $('import').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';importBackup(file);});
 window.addEventListener('beforeunload',e=>{
-  if((dirty&&!saveDraft(false))||hero.pending||writing.resolving){e.preventDefault();e.returnValue='';}
+  if(!leaving&&((dirty&&!saveDraft(false))||hero.pending||writing.resolving)){e.preventDefault();e.returnValue='';}
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&dirty)saveDraft(false);
@@ -423,4 +487,4 @@ $('history-open').onclick=()=>{
   $('history').showModal();
 };
 initDesk(writing,renderDocuments);
-loadDrafts();open(defaultDoc());
+loadDrafts();restoreLogin();

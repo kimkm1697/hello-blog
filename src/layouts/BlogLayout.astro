@@ -1,4 +1,5 @@
 ---
+import { LayoutGrid, List } from '@lucide/astro';
 import { getCollection } from 'astro:content';
 import { categories, bookGenres } from '../lib/categories';
 import { localImage } from '../lib/format';
@@ -159,13 +160,17 @@ const nav = [
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
             <input data-book-search type="search" placeholder="책 제목, 저자 검색" />
           </label>
+          <div class="book-views" role="group" aria-label="서재 보기 방식">
+            <button type="button" data-view="list" aria-controls="book-list" aria-pressed="true"><List size={16}/>목록</button>
+            <button type="button" data-view="album" aria-controls="book-album" aria-pressed="false"><LayoutGrid size={15}/>앨범</button>
+          </div>
         </div>
         <div class="genre-filters" role="group" aria-label="책 분야">
           <button type="button" data-genre-filter="all" aria-pressed="true">All <span>{books.length}</span></button>
           {bookGenres.map(g => <button type="button" data-genre-filter={g.id} aria-pressed="false">{g.label} <span>{books.filter(b => b.data.bookGenre === g.id).length}</span></button>)}
         </div>
         <div class="books-results"><span data-book-count aria-live="polite">{books.length}개의 후기</span><span>최근 작성순</span></div>
-        <div class="books-table-wrap" role="region" aria-label="독서 후기 목록" tabindex="0">
+        <div id="book-list" class="books-table-wrap" role="region" aria-label="독서 후기 목록" tabindex="0">
           <table class="books-table" role="table">
             <colgroup><col class="book-title-col"/><col class="book-author-col"/><col class="book-date-col"/><col class="book-genre-col"/></colgroup>
             <thead><tr role="row"><th scope="col" role="columnheader">책 제목</th><th scope="col" role="columnheader">저자</th><th scope="col" role="columnheader">후기 작성 날짜</th><th scope="col" role="columnheader">카테고리</th></tr></thead>
@@ -180,6 +185,25 @@ const nav = [
               <tr data-books-no-results hidden><td class="books-empty-cell" colspan="4">검색 조건에 맞는 독서 후기가 없습니다.</td></tr>
             </tbody>
           </table>
+        </div>
+        <div id="book-album" hidden>
+          <ul class="shelf" aria-label="표지로 보는 서재">
+            {books.map(book =>
+              <li data-book-tile>
+                <a href={postHref(book)} class="volume">
+                  <span class="jacket" aria-hidden="true">
+                    {coverFor(book) && <img loading="lazy" decoding="async" src={coverFor(book)} alt="" />}
+                    <span class="cloth" hidden={!!coverFor(book)}>
+                      <small>KEVIN’S NOTES</small>
+                      <strong>{book.data.bookTitle || book.data.title}</strong>
+                      <i></i><span>{book.data.bookAuthor}</span>
+                    </span>
+                  </span>
+                  <span class="caption"><strong>{book.data.bookTitle || book.data.title}</strong><span>{book.data.bookAuthor}</span></span>
+                </a>
+              </li>)}
+          </ul>
+          <p class="empty" data-empty-shelf hidden={!!books.length}>{books.length?'검색 조건에 맞는 독서 후기가 없습니다.':'아직 공개된 독서 후기가 없습니다.'}</p>
         </div>
       </section>
     </section>}
@@ -295,21 +319,63 @@ const nav = [
       const search = archive.querySelector<HTMLInputElement>('[data-book-search]');
       const count = archive.querySelector<HTMLElement>('[data-book-count]');
       const empty = archive.querySelector<HTMLElement>('[data-books-no-results]');
+      const tiles = [...archive.querySelectorAll<HTMLElement>('[data-book-tile]')];
+      const views = [...archive.querySelectorAll<HTMLButtonElement>('[data-view]')];
+      const table = document.getElementById('book-list')!;
+      const album = document.getElementById('book-album')!;
+      const blank = archive.querySelector<HTMLElement>('[data-empty-shelf]')!;
+      const pref = 'kevins-notes-books-view';
+      const images = [...album.querySelectorAll<HTMLImageElement>('img')];
+      // A wide cover can lower the shared height on narrow screens. Never crop a jacket.
+      function sizeCovers() {
+        if (album.hidden || !album.clientWidth) return;
+        const ratio = Math.max(1,...images.map(i=>i.naturalWidth/i.naturalHeight || 0));
+        album.style.setProperty('--fit', Math.floor((album.clientWidth-8)/ratio)+'px');
+      }
+      for (const image of images) {
+        const fallback = () => {
+          image.hidden = true;
+          (image.nextElementSibling as HTMLElement).hidden = false;
+          sizeCovers();
+        };
+        image.addEventListener('load',sizeCovers);
+        image.addEventListener('error',fallback);
+        if (image.complete && !image.naturalWidth) fallback();
+      }
+      window.addEventListener('resize',sizeCovers);
+      function showView(view:string, remember=false) {
+        table.hidden = view === 'album';
+        album.hidden = !table.hidden;
+        for(const button of views)button.setAttribute('aria-pressed',String(button.dataset.view===view));
+        if(remember){
+          const address=new URL(location.href);
+          address.searchParams.set('view',view);
+          history.replaceState(null,'',address);
+          try {localStorage.setItem(pref,view);} catch {}
+        }
+        sizeCovers();
+      }
+      for(const button of views)button.onclick=()=>showView(button.dataset.view!,true);
+      let selected = new URLSearchParams(location.search).get('view');
+      if(!selected)try {selected=localStorage.getItem(pref);} catch {}
+      showView(selected==='album'?'album':'list');
       let genre = 'all';
       function updateBooks() {
         const query = search?.value.trim().toLowerCase() || '';
         let shown = 0;
-        for (const card of cards) {
+        for (const [index,card] of cards.entries()) {
           const match = (genre === 'all' || card.dataset.genre === genre) && (!query || (card.dataset.search || '').includes(query));
-          card.hidden = !match;
+          card.hidden = tiles[index].hidden = !match;
           if (match) shown++;
         }
         if(count) count.textContent = shown + '개의 후기';
         if(empty) empty.hidden = !cards.length || shown !== 0;
+        blank.hidden = shown !== 0;
         for(const filter of filters) filter.setAttribute('aria-pressed', String(filter.dataset.genreFilter === genre));
       }
       for(const filter of filters) filter.addEventListener('click', () => { genre = filter.dataset.genreFilter || 'all'; updateBooks(); });
       search?.addEventListener('input', updateBooks);
+      updateBooks();
     }
   </script>
 </body>
@@ -422,6 +488,28 @@ const nav = [
   .book-genre { color:var(--ink); font-size:13px; }
   .books-table .books-empty-cell { color:var(--muted); font-size:14px; padding:32px 12px; text-align:center; }
 
+  .book-views { display:flex; align-items:center; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--panel); flex:none; }
+  .book-views button { display:inline-flex; gap:7px; align-items:center; justify-content:center; min-height:34px; border:none; padding:7px 14px; border-radius:6px; background:transparent; color:var(--muted); font-weight:600; font-size:13px; cursor:pointer; }
+  .book-views button[aria-pressed=true] { background:var(--brand);color:white; }
+  .book-views button[aria-pressed=false]:hover { background:var(--tint);color:var(--accent); }
+  #book-album { --height:min(clamp(171px, 22vw, 234px),var(--fit,234px)); }
+  .shelf { display:flex; flex-wrap:wrap; align-items:flex-start; gap:42px 34px; padding:14px 0 24px; margin:0; list-style:none; }
+  .shelf li { flex:none; }
+  .volume { display:block; }
+  .jacket { display:block; height:var(--height); width:max-content; border-radius:2px 5px 5px 2px; box-shadow:0 9px 17px -9px #173a2c60,0 2px 4px #173a2c1a; transition:transform .18s; }
+  .jacket img { display:block; height:100%; width:auto; max-width:none; border-radius:inherit; }
+  .cloth { height:100%; aspect-ratio: .69; border-radius:inherit; background:linear-gradient(90deg,#0003,transparent 4%,#ffffff17 6%,#0002 7%,transparent 8%),#204c3c; color:#fff4d9; display:flex; flex-direction:column; align-items:stretch; padding:calc(var(--height)*.082); padding-left:calc(var(--height)*.102); font-size:calc(var(--height)*.076); overflow:hidden; }
+  .shelf li:nth-child(3n+2) .cloth { background-color:#88462e; }
+  .shelf li:nth-child(3n+3) .cloth { background-color:#30476a; }
+  .cloth small { font:600 .5em var(--serif); letter-spacing:.12em; color:#ebcf94; border-bottom:1px solid #ddc08b77; padding-bottom:1.05em; }
+  .cloth strong { margin-top:1em; font:600 1.05em/1.3 var(--serif); letter-spacing:-.035em; word-break:keep-all; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; }
+  .cloth i { margin-top:auto; height:1.6em; opacity:.95; background:repeating-radial-gradient(ellipse at 50% 160%, transparent 0 8%,#dec897 8.5% 9%, transparent 9.5% 12%); }
+  .cloth>span { font-size:.63em; padding-top:1.15em; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+  .caption { width:0; min-width:100%; display:block; margin-top:15px; font-size:13px; line-height:1.5; color:var(--muted); overflow-wrap:anywhere; }
+  .caption strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--ink); word-break:keep-all; font-size:16px; line-height:1.4; margin-bottom:4px; letter-spacing:-.03em; }
+  .volume:hover .caption strong { color:var(--accent); }
+  @media(hover:hover) and (prefers-reduced-motion:no-preference) { .volume:hover .jacket { transform:translateY(-4px); } }
+
   /* Long-form pages: a comfortable text measure and minimal decoration. */
   .article { max-width:744px; margin:0 auto; padding:44px 0 80px; }
   .article-nav { display:flex; align-items:center; gap:18px; }
@@ -516,7 +604,14 @@ const nav = [
     .post-row h2,.post-row h3,.home-post-list .post-row h3 { font-size:21px; }
     .post-row p { font-size:14px; }
     .books-intro { align-items:flex-start; flex-direction:column; gap:12px; padding-bottom:20px; margin-bottom:20px; }
-    .books-filter-head { align-items:flex-start; flex-direction:column; gap:9px; }
+    .books-filter-head { gap:12px; }
+    .books-search { min-width:0; flex:1; }
+    .book-views button { gap:4px; padding:7px 9px; }
+    .books-search input { width:100%; min-width:0; font-size:16px; }
+    #book-album { --height:min(48vw,210px,var(--fit,210px)); }
+    .shelf { gap:30px 18px; padding-top:6px; }
+    .caption strong { font-size:14px; }
+    @media(max-width:390px){ .book-views button { padding:7px; } .book-views button :global(svg) {display:none;} }
     .books-search { width:100%; }
     .genre-filters { gap:0 17px; }
     .books-table .book-title-link { font-size:16px; }

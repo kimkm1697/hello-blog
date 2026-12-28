@@ -34,12 +34,15 @@ export function slashMenu() {
   function place(){
     if(menu.hidden)return;
     const {bottom,top,left}=view.coordsAtPos(view.state.selection.from);
-    const below=innerHeight-bottom-64, above=top-78;
+    const visible=window.visualViewport;
+    const maxY=visible ? visible.height+visible.offsetTop : innerHeight;
+    const minY=visible?.offsetTop||0;
+    const below=maxY-bottom-24, above=top-minY-78;
     const drop=below>=Math.min(370,above);
     menu.style.maxHeight=Math.max(100,Math.min(drop?below:above,375))+'px';
     const y=drop ? bottom+6 : top-menu.offsetHeight-6;
     menu.style.left=Math.max(8,Math.min(left,innerWidth-menu.offsetWidth-8))+'px';
-    menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px';
+    menu.style.top=Math.max(minY+8,Math.min(y,maxY-menu.offsetHeight-8))+'px';
   }
   function select(i) {
     active=(i+items.length)%items.length;
@@ -67,6 +70,8 @@ export function slashMenu() {
   document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))close();});
   window.addEventListener('scroll',place,{passive:true});
   window.addEventListener('resize',place);
+  window.visualViewport?.addEventListener('resize',place);
+  window.visualViewport?.addEventListener('scroll',place);
   return {
     update(v,tr){
       view=v;
@@ -99,7 +104,7 @@ export function initDesk(writing, refresh) {
       drawer.showModal();
       const panel=drawer.querySelector('.drawer-content');
       if(panel)panel.scrollTop=0;
-      if(drawer.id==='library')$('search').focus();
+      if(drawer.id==='library' && !matchMedia('(pointer:coarse)').matches)$('search').focus();
     };
     drawer.addEventListener('click',e=>{
       if(e.target.closest('[data-close]') || e.clientX<drawer.getBoundingClientRect().left ||
@@ -112,14 +117,9 @@ export function initDesk(writing, refresh) {
     $('settings-open').click();
     $('thumbnail-fields').scrollIntoView({block:'center'});
   };
-  $('library-connect').onclick=()=>{
-    $('library').close();
-    $('settings-open').click();
-    if($('auth-panel').hidden)$('connect-open').click();
-    $('token').focus();
-  };
+  $('library-connect').onclick=()=>$('github-login').click();
   $('upload-label').onclick=()=>{
-    if($('image').disabled) $('library-connect').click();
+    if($('image').disabled) $('settings-open').click();
     else $('image').click();
   };
   for(const id of ['title','description','body']){

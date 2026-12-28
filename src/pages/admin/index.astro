@@ -19,10 +19,14 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#fdfcf9" />
+  <meta name="apple-mobile-web-app-title" content="글쓰기" />
+  <link rel="apple-touch-icon" href={base+'/studio-icon.png'} />
+  <link rel="icon" href={base+'/studio-icon.png'} />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.github.com https://hello-blog-cards.kimkm1697.workers.dev; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://hello-blog-studio.kimkm1697.workers.dev https://api.github.com https://hello-blog-cards.kimkm1697.workers.dev; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Writing Studio | Kevin’s Notes</title>
 </head>
 <body>
@@ -50,6 +54,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
         <button type="button" data-new="review"><BookOpen />책 후기</button>
         <button type="button" data-new="reading-log"><NotebookPen />독서 기록</button>
       </div>
+      <button id="library-connect" type="button" class="secondary">GitHub로 로그인</button>
       <div class="search"><Search/><input type="search" id="search" placeholder="제목으로 찾기" aria-label="제목으로 찾기" /></div>
       <label class="sr-only" for="filter">문서 필터</label>
       <select id="filter"><option value="all">모든 문서</option><option value="article">일반 글</option><option value="review">책 후기</option><option value="reading-log">독서 기록</option><option value="local">로컬 초안</option></select>
@@ -60,7 +65,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
         <p>로컬 초안은 이 브라우저에만 남습니다. 브라우저 데이터를 지우기 전에 백업하세요.</p>
       </div>
 
-    <button id="library-connect" type="button" class="secondary">GitHub 연결</button>
+
     </section>
   </dialog>
   <form id="editor-form">
@@ -182,8 +187,8 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
         </section>
     <div class="auth">
       <span id="connection-status" class="pill">연결되지 않음</span>
-      <button type="button" id="connect-open" class="secondary">GitHub 연결</button>
-      <button type="button" id="disconnect" class="secondary" hidden>연결 해제</button>
+      <button type="button" id="connect-open" class="text-button">개인 토큰으로 연결</button>
+      <button type="button" id="disconnect" class="secondary" hidden>로그아웃</button>
     </div>
   <section class="auth-box" id="auth-panel" hidden>
 
@@ -196,7 +201,7 @@ const publicPosts = (await getCollection('posts', ({data}) => !data.draft && dat
 
         <p class="small">발행하면 원문과 변경 이력이 공개되며 GitHub Actions로 배포됩니다. <a href="https://github.com/kimkm1697/hello-blog/actions" target="_blank" rel="noopener">배포 기록 ↗</a></p>
       </div>
-      <div class="publish-bar"><button type="button" data-close>계속 작성</button><button type="submit" class="primary" id="publish" disabled>GitHub에 발행 <ArrowRight/></button></div>
+      <div class="publish-bar"><button type="button" data-close>계속 작성</button><button type="button" class="primary" id="github-login">GitHub로 로그인 <ArrowRight/></button><button hidden type="submit" class="primary" id="publish" disabled>GitHub에 발행 <ArrowRight/></button></div>
     </dialog>
     <dialog class="drawer" id="options" aria-label="글쓰기 옵션">
       <div class="drawer-heading"><strong>글쓰기 옵션</strong><button class="icon" type="button" data-close aria-label="닫기"><X/></button></div>

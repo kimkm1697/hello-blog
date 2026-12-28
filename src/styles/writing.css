@@ -180,3 +180,20 @@ dialog textarea{line-height:1.6;resize:vertical}
   #writing-area .toolbar{top:var(--nav)}
 }
 @media(max-width:380px){#save-state{display:none}.wordmark{font-size:16px}.studio-nav nav{padding:0 6px;gap:1px}}
+.auth{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.auth .text-button{min-height:36px}
+#library-connect{color:var(--green)}
+@media (max-width:620px){
+  #writing-area .toolbar button,.color-tool{min-width:40px;min-height:42px}
+  #writing-area .toolbar select,#library :is(input,select),dialog :is(input,select,textarea){font-size:16px;min-height:42px}
+  .drawer-heading,.publish-bar{padding:11px 16px}
+  .drawer button:not(.text-button),.publish-bar button,.kicker button{min-height:42px}
+  .publish-bar,.body-tools{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .body-tools{height:calc(52px + env(safe-area-inset-bottom));padding-top:8px}
+  .drawer .drawer-content{padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+  #rich-body .ProseMirror :is(p,h1,h2,h3,li){scroll-margin:135px 0 78px}
+  .drawer[open]{max-height:100dvh}
+  .drawer .text-button,.import-label{min-height:38px;display:inline-flex;align-items:center}
+  #settings input[type=date]{appearance:none;max-width:100%;min-width:0}
+}
+@media (max-width:350px){.studio-nav .wordmark{font-size:15px}.kicker{gap:5px}.publish-bar button{padding-inline:10px}}
