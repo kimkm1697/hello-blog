@@ -504,6 +504,31 @@ async function publish(request: Request, token: string) {
 	if ((await shelf.revision("drafts/" + data.id)) !== data.revision) {
 		return fail("revision", 409);
 	}
+	if (tree.length === 0) {
+		// GitHub checks the file version and commits the new contents in the same request.
+		const saved = await github(
+			contents + rel,
+			token,
+			JSON.stringify({
+				branch: "main",
+				content: data.content,
+				message: data.message,
+				sha: data.sha ?? undefined,
+			}),
+		);
+		if (!saved.ok) {
+			// A create racing with another create gets a validation error for the missing SHA.
+			if (saved.status === 422 && data.sha === null && /\bsha\b/i.test(await saved.text())) {
+				return fail("changed", 409);
+			}
+			if (saved.status === 409 || (saved.status === 404 && data.sha !== null)) {
+				return fail("changed", 409);
+			}
+			return fail("GitHub", saved.status);
+		}
+		const { content } = await saved.json<{ content: { sha: string } }>();
+		return reply({ content: { sha: content.sha } });
+	}
 	const head = await github(repo + "/git/ref/heads/main", token);
 	if (!head.ok) {
 		return fail("head", head.status);

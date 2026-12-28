@@ -77,7 +77,7 @@ export class DraftCloud {
     if(this.stopped)throw Error('로그인이 종료되었습니다.');
     if(res.status===401||res.status===403){this.events.expired();throw Error('다시 로그인하세요.');}
     if(res.status===409)throw Object.assign(Error('다른 기기에서 먼저 수정한 글입니다.'),{conflict:true});
-    if(!res.ok)throw Error(({413:'초안 크기 제한을 초과했습니다.',422:'첨부한 사진을 확인하세요.',507:'비공개 저장 공간이 부족합니다.'})[res.status]||'동기화 연결을 확인하세요.');
+    if(!res.ok)throw Error(({413:'초안 크기 제한을 초과했습니다.',422:path==='/publish'?'GitHub에서 발행 요청을 처리하지 못했습니다. 내 문서에서 최신 글을 확인하세요.':'첨부한 사진을 확인하세요.',507:'비공개 저장 공간이 부족합니다.'})[res.status]||'동기화 연결을 확인하세요.');
     return res;
   }
   async seal(name,bytes){

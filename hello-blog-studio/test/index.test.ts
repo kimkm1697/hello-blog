@@ -40,6 +40,7 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 	let count = 1;
 	let revoked = false;
 	let forwarded: unknown;
+	let textSha: string | null = null;
 	const gitWrites: Array<string> = [];
 	const testEnv = {
 		CLIENT_ID: "unit",
@@ -82,6 +83,19 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 			response = { object: { sha: "parent" }, tree: { sha: "base" }, sha: "a".repeat(40) };
 		} else if (url.pathname === path + "src/content/posts/new.md") {
 			return Promise.resolve(new Response(null, { status: 404 }));
+		} else if (url.pathname === path + "src/content/posts/text.md" && opts?.method === "PUT") {
+			const body: unknown = JSON.parse(String(opts.body));
+			const supplied = body && typeof body === "object" && "sha" in body ? body.sha : null;
+			if (textSha && !supplied) {
+				return Promise.resolve(
+					Response.json({ message: '"sha" was not supplied' }, { status: 422 }),
+				);
+			}
+			if (supplied !== textSha) {
+				return Promise.resolve(new Response(null, { status: 409 }));
+			}
+			textSha = textSha ? "b".repeat(40) : "a".repeat(40);
+			response = { content: { sha: textSha } };
 		} else if (url.pathname === "/applications/unit/token") {
 			revoked = true;
 			response = {};
@@ -197,27 +211,54 @@ it("accepts only a single-repository owner session, then scopes a write and revo
 			).status,
 		).toBe(200);
 		expect((await worker.fetch(new Request(url, { headers }))).status).toBe(404);
-		const publish = (revision: number) =>
+		const publish = (revision: number, id: string, sha: string | null, images: Array<string>) =>
 			worker.fetch(
 				new Request("https://example.com/publish", {
 					method: "POST",
 					headers,
 					body: JSON.stringify({
-						id: "new",
-						sha: null,
+						id,
+						sha,
 						revision,
 						message: "Publish",
 						content: "YQ==",
-						images: ["photo-" + crypto.randomUUID() + ".jpg:" + "c".repeat(40)],
+						images,
 					}),
 				}),
 			);
-		expect((await publish(1)).status).toBe(409);
-		expect(gitWrites).toHaveLength(0);
-		expect((await publish(0)).status).toBe(200);
+		const images = ["photo-" + crypto.randomUUID() + ".jpg:" + "c".repeat(40)];
+		mock.mockClear();
+		expect((await publish(1, "new", null, images)).status).toBe(409);
+		expect((await publish(1, "text", null, [])).status).toBe(409);
+		expect(mock).not.toHaveBeenCalled();
+		expect((await publish(0, "new", null, images)).status).toBe(200);
+		expect(mock).toHaveBeenCalledTimes(7);
+		expect(gitWrites).toHaveLength(4);
 		expect(gitWrites[1]).toContain("public/images/photo-");
 		expect(gitWrites[1]).toContain("src/content/posts/new.md");
 		expect(gitWrites[3]).toContain('"force":false');
+		const saveText = async (sha: string | null) => {
+			mock.mockClear();
+			const result = await publish(0, "text", sha, []);
+			expect(mock).toHaveBeenCalledTimes(1);
+			const [url, options] = mock.mock.calls[0];
+			expect(url).toBe("https://api.github.com" + path + "src/content/posts/text.md");
+			expect(options?.method).toBe("PUT");
+			expect(JSON.parse(String(options?.body))).toStrictEqual({
+				branch: "main",
+				message: "Publish",
+				content: "YQ==",
+				...(sha ? { sha } : null),
+			});
+			return result;
+		};
+		expect(await (await saveText(null)).json()).toEqual({ content: { sha: "a".repeat(40) } });
+		expect((await saveText(null)).status).toBe(409);
+		expect(await (await saveText("a".repeat(40))).json()).toEqual({
+			content: { sha: "b".repeat(40) },
+		});
+		expect((await saveText("a".repeat(40))).status).toBe(409);
+		expect(textSha).toBe("b".repeat(40));
 		const put = (branch: string) =>
 			worker.fetch(
 				new Request("https://example.com" + path + "src/content/posts/post.md", {
