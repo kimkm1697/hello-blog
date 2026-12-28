@@ -233,7 +233,7 @@ dialog textarea{line-height:1.6;resize:vertical}
 .publication-copy span{font-size:12px;color:#566259;line-height:1.45;overflow-wrap:anywhere}
 #publication[data-phase=saving] .publication-copy strong::before,#publication[data-phase=pending] .publication-copy strong::before{content:'';display:inline-block;width:9px;height:9px;margin-right:7px;border:2px solid #c8d8c9;border-top-color:var(--green);border-radius:50%;vertical-align:-1px}
 @media(prefers-reduced-motion:no-preference){#publication .publication-copy strong::before{animation:publication-spin 1s linear infinite}@keyframes publication-spin{to{transform:rotate(360deg)}}}
-#publication[data-phase=error] strong{color:#963e2e}
+#publication:is([data-phase=error],[data-phase=failed]) strong{color:#963e2e}
 .publication-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;min-height:40px;background:var(--green);color:white;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap}
 .publication-action svg{width:15px}
 #publication-run,#publication-retry{font-size:13px;white-space:nowrap}

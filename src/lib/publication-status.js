@@ -40,7 +40,7 @@ async function checkWorkflow(commit) {
     const res = await fetch(url, {...options, signal:AbortSignal.timeout(5500)});
     if (res.ok) {
       const {workflow_runs:runs} = await res.json();
-      return runs.find(run => run.head_sha === commit && run.head_branch === 'main' && run.event === 'push');
+      return runs.find(run => run.head_sha === commit && run.head_branch === 'main' && run.event === 'push') ?? null;
     }
   } catch {}
 }
@@ -48,7 +48,7 @@ async function checkWorkflow(commit) {
 export function publicationStatus(base) {
   const el = id => document.getElementById('publication' + (id ? '-' + id : ''));
   const panel = el('');
-  let receipt, timer, generation = 0, until = 0, nextWorkflow = 0, lastRun, checking = false;
+  let receipt, timer, generation = 0, started = 0, nextWorkflow = 0, lastRun, checking = false;
   function store(value) {
     try {
       if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
@@ -63,7 +63,7 @@ export function publicationStatus(base) {
   function render(phase, stage, detail, url) {
     const retry = phase === 'unconfirmed' || phase === 'failed';
     panel.hidden = false;
-    panel.dataset.phase = retry ? 'error' : phase;
+    panel.dataset.phase = phase;
     if (el('stage').textContent !== stage) el('stage').textContent = stage;
     if (el('detail').textContent !== detail) el('detail').textContent = detail;
     el('view').hidden = !url;
@@ -80,16 +80,20 @@ export function publicationStatus(base) {
     checking = true;
     const own = generation;
     const now = Date.now();
+    const slow = now - started >= 4 * 60 * 1000;
     const url = publicationUrl(base, receipt, now);
     const readRun = receipt.commit && now >= nextWorkflow && lastRun?.status !== 'completed';
-    if (readRun) nextWorkflow = now + 20000;
     const [ready, run] = await Promise.all([
       pageReady(url, receipt),
       readRun ? checkWorkflow(receipt.commit) : undefined
     ]);
     if (own !== generation) return;
     checking = false;
-    if (run) lastRun = run;
+    if (readRun) {
+      const interval = slow || run === undefined ? 60000 : run?.status === 'in_progress' ? 20000 : 6000;
+      nextWorkflow = Date.now() + interval;
+      if (run !== undefined) lastRun = run;
+    }
     if (ready) {
       render('live', '배포 완료', receipt.title, url);
       return;
@@ -98,23 +102,19 @@ export function publicationStatus(base) {
       render('failed','GitHub 저장 완료 · 배포 실패',receipt.title);
       return;
     }
-    if (Date.now() >= until) {
-      render('unconfirmed','GitHub 저장 완료 · 공개 버전 확인 대기',receipt.title);
-      return;
-    }
     let stage = 'GitHub 저장 완료 · 블로그 반영 확인 중';
-    if (lastRun?.status === 'queued' || lastRun?.status === 'waiting') stage = 'GitHub 저장 완료 · 배포 대기 중';
+    if (lastRun === null || ['queued','waiting','requested','pending'].includes(lastRun?.status)) stage = 'GitHub 저장 완료 · 배포 대기 중';
     if (lastRun?.status === 'in_progress') stage = 'GitHub 저장 완료 · 블로그에 배포 중';
     if (lastRun?.conclusion === 'success') stage = '배포 처리 완료 · 공개 페이지 확인 중';
-    render('pending',stage,receipt.title);
-    timer = setTimeout(check, 6000);
+    render(slow ? 'unconfirmed' : 'pending',stage,receipt.title);
+    timer = setTimeout(check, slow ? 30000 : 6000);
   }
   function watch(value) {
     stop();
     receipt = value;
     nextWorkflow = 0;
     lastRun = null;
-    until = Date.now() + 4 * 60 * 1000;
+    started = Date.now();
     store(receipt);
     render('pending','GitHub 저장 완료 · 배포 대기 중',receipt.title);
     void check();
@@ -127,7 +127,9 @@ export function publicationStatus(base) {
   }
   el('retry').onclick = () => { if (receipt) watch(receipt); };
   el('close').onclick = clear;
-  const resume = () => { if (!document.hidden && panel.dataset.phase === 'pending') void check(); };
+  const resume = () => {
+    if (!document.hidden && ['pending','unconfirmed'].includes(panel.dataset.phase)) void check();
+  };
   document.addEventListener('visibilitychange', resume);
   window.addEventListener('online', resume);
   try {
