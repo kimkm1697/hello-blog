@@ -8,6 +8,7 @@ import { thumbnail } from './thumbnail';
 import { tags, localImage } from './format';
 import { readingStats, withHistory } from './drafts';
 import { setupReader } from './reader';
+import { watchOwnerPresence } from './owner-presence';
 const $ = id => document.getElementById(id);
 const repo = '/repos/kimkm1697/hello-blog';
 const folder = 'src/content/posts';
@@ -724,4 +725,5 @@ $('history-open').onclick=()=>{
   $('history').showModal();
 };
 initDesk(writing,renderDocuments);
+watchOwnerPresence();
 loadDrafts();restoreLogin();

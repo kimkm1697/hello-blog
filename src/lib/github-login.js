@@ -1,5 +1,6 @@
 // Use a top-level redirect so iOS and Android browsers need neither popups nor third-party cookies.
 export const studioApi='https://hello-blog-studio.kimkm1697.workers.dev';
+export const sessionChangeEvent='studio-session-change';
 const callback='https://kimkm1697.github.io/hello-blog/admin/';
 const loginKey='studio-pkce-v1', sessionKey='studio-ticket-v1';
 const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -39,12 +40,17 @@ export function savedSession(){
   }catch{}
 }
 export function clearSession(){
-  try{sessionStorage.removeItem(sessionKey);}catch{}
+  try{
+    if(sessionStorage.getItem(sessionKey)===null)return;
+    sessionStorage.removeItem(sessionKey);
+    window.dispatchEvent(new Event(sessionChangeEvent));
+  }catch{}
 }
 export async function logout(ticket){
   clearSession();
   try {return (await call('/logout',{method:'POST',headers:{Authorization:'Bearer '+ticket}})).ok;}
   catch{return false;}
+  finally{window.dispatchEvent(new Event(sessionChangeEvent));}
 }
 
 export function readRedirect(){
@@ -67,6 +73,7 @@ export function readRedirect(){
         body:JSON.stringify({code:params.get('code'),verifier:pending.verifier})});
       if(!data.ticket||!(data.expiry*1000>Date.now()))throw Error('로그인 세션이 만료되었습니다.');
       sessionStorage.setItem(sessionKey,JSON.stringify({ticket:data.ticket,expiry:data.expiry}));
+      window.dispatchEvent(new Event(sessionChangeEvent));
       return data;
     }
   };
